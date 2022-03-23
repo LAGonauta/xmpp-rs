@@ -5,8 +5,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-use crate::ns;
 use crate::util::error::Error;
+use crate::stanza::Stanza;
 use jid::Jid;
 use minidom::{Element, IntoAttributeValue};
 use std::collections::BTreeMap;
@@ -48,10 +48,10 @@ impl FromStr for Show {
     }
 }
 
-impl From<Show> for Element {
-    fn from(show: Show) -> Element {
-        Element::builder("show", ns::DEFAULT_NS)
-            .append(match show {
+impl Show {
+    pub fn into_element(self, namespace: &str) -> Element {
+        Element::builder("show", namespace)
+            .append(match self {
                 Show::Away => "away",
                 Show::Chat => "chat",
                 Show::Dnd => "dnd",
@@ -244,11 +244,11 @@ impl Presence {
     }
 }
 
-impl TryFrom<Element> for Presence {
+impl TryFrom<(Element, &str)> for Presence {
     type Error = Error;
 
-    fn try_from(root: Element) -> Result<Presence, Error> {
-        check_self!(root, "presence", crate::ns::DEFAULT_NS);
+    fn try_from((root, namespace): (Element, &str)) -> Result<Presence, Error> {
+        check_self!(root, "presence", namespace);
         let mut show = None;
         let mut priority = None;
         let mut presence = Presence {
@@ -262,7 +262,7 @@ impl TryFrom<Element> for Presence {
             payloads: vec![],
         };
         for elem in root.children() {
-            if elem.is("show", ns::DEFAULT_NS) {
+            if elem.is("show", namespace) {
                 if show.is_some() {
                     return Err(Error::ParseError(
                         "More than one show element in a presence.",
@@ -271,7 +271,7 @@ impl TryFrom<Element> for Presence {
                 check_no_attributes!(elem, "show");
                 check_no_children!(elem, "show");
                 show = Some(Show::from_str(elem.text().as_ref())?);
-            } else if elem.is("status", ns::DEFAULT_NS) {
+            } else if elem.is("status", namespace) {
                 check_no_unknown_attributes!(elem, "status", ["xml:lang"]);
                 check_no_children!(elem, "status");
                 let lang = get_attr!(elem, "xml:lang", Default);
@@ -280,7 +280,7 @@ impl TryFrom<Element> for Presence {
                         "Status element present twice for the same xml:lang.",
                     ));
                 }
-            } else if elem.is("priority", ns::DEFAULT_NS) {
+            } else if elem.is("priority", namespace) {
                 if priority.is_some() {
                     return Err(Error::ParseError(
                         "More than one priority element in a presence.",
@@ -301,16 +301,16 @@ impl TryFrom<Element> for Presence {
     }
 }
 
-impl From<Presence> for Element {
-    fn from(presence: Presence) -> Element {
-        Element::builder("presence", ns::DEFAULT_NS)
-            .attr("from", presence.from)
-            .attr("to", presence.to)
-            .attr("id", presence.id)
-            .attr("type", presence.type_)
-            .append_all(presence.show.into_iter())
-            .append_all(presence.statuses.into_iter().map(|(lang, status)| {
-                Element::builder("status", ns::DEFAULT_NS)
+impl Stanza for Presence {
+    fn into_element(self, namespace: &str) -> Element {
+        Element::builder("presence", namespace)
+            .attr("from", self.from)
+            .attr("to", self.to)
+            .attr("id", self.id)
+            .attr("type", self.type_)
+            .append_all(self.show.into_iter().map(|x| x.into_element(namespace)))
+            .append_all(self.statuses.into_iter().map(|(lang, status)| {
+                Element::builder("status", namespace)
                     .attr(
                         "xml:lang",
                         match lang.as_ref() {
@@ -320,15 +320,15 @@ impl From<Presence> for Element {
                     )
                     .append(status)
             }))
-            .append_all(if presence.priority == 0 {
+            .append_all(if self.priority == 0 {
                 None
             } else {
                 Some(
-                    Element::builder("priority", ns::DEFAULT_NS)
-                        .append(format!("{}", presence.priority)),
+                    Element::builder("priority", namespace)
+                        .append(format!("{}", self.priority)),
                 )
             })
-            .append_all(presence.payloads.into_iter())
+            .append_all(self.payloads.into_iter())
             .build()
     }
 }
@@ -337,6 +337,7 @@ impl From<Presence> for Element {
 mod tests {
     use super::*;
     use jid::{BareJid, FullJid};
+    use crate::ns;
 
     #[cfg(target_pointer_width = "32")]
     #[test]
@@ -356,13 +357,8 @@ mod tests {
 
     #[test]
     fn test_simple() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<presence xmlns='jabber:client'/>".parse().unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<presence xmlns='jabber:component:accept'/>"
-            .parse()
-            .unwrap();
-        let presence = Presence::try_from(elem).unwrap();
+        let presence = Presence::try_from((elem, ns::JABBER_CLIENT)).unwrap();
         assert_eq!(presence.from, None);
         assert_eq!(presence.to, None);
         assert_eq!(presence.id, None);
@@ -372,58 +368,37 @@ mod tests {
 
     #[test]
     fn test_serialise() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<presence xmlns='jabber:client' type='unavailable'/>/>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<presence xmlns='jabber:component:accept' type='unavailable'/>/>"
-            .parse()
-            .unwrap();
         let presence = Presence::new(Type::Unavailable);
-        let elem2 = presence.into();
+        let elem2 = presence.into_element(ns::JABBER_CLIENT);
         assert_eq!(elem, elem2);
     }
 
     #[test]
     fn test_show() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<presence xmlns='jabber:client'><show>chat</show></presence>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element =
-            "<presence xmlns='jabber:component:accept'><show>chat</show></presence>"
-                .parse()
-                .unwrap();
-        let presence = Presence::try_from(elem).unwrap();
+        let presence = Presence::try_from((elem, ns::JABBER_CLIENT)).unwrap();
         assert_eq!(presence.payloads.len(), 0);
         assert_eq!(presence.show, Some(Show::Chat));
     }
 
     #[test]
     fn test_empty_show_value() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<presence xmlns='jabber:client'/>".parse().unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<presence xmlns='jabber:component:accept'/>"
-            .parse()
-            .unwrap();
-        let presence = Presence::try_from(elem).unwrap();
+        let presence = Presence::try_from((elem, ns::JABBER_CLIENT)).unwrap();
         assert_eq!(presence.show, None);
     }
 
     #[test]
     fn test_missing_show_value() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<presence xmlns='jabber:client'><show/></presence>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<presence xmlns='jabber:component:accept'><show/></presence>"
-            .parse()
-            .unwrap();
-        let error = Presence::try_from(elem).unwrap_err();
+        let error = Presence::try_from((elem, ns::JABBER_CLIENT)).unwrap_err();
         let message = match error {
             Error::ParseError(string) => string,
             _ => panic!(),
@@ -434,16 +409,10 @@ mod tests {
     #[test]
     fn test_invalid_show() {
         // "online" used to be a pretty common mistake.
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<presence xmlns='jabber:client'><show>online</show></presence>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element =
-            "<presence xmlns='jabber:component:accept'><show>online</show></presence>"
-                .parse()
-                .unwrap();
-        let error = Presence::try_from(elem).unwrap_err();
+        let error = Presence::try_from((elem, ns::JABBER_CLIENT)).unwrap_err();
         let message = match error {
             Error::ParseError(string) => string,
             _ => panic!(),
@@ -453,15 +422,10 @@ mod tests {
 
     #[test]
     fn test_empty_status() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<presence xmlns='jabber:client'><status/></presence>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<presence xmlns='jabber:component:accept'><status/></presence>"
-            .parse()
-            .unwrap();
-        let presence = Presence::try_from(elem).unwrap();
+        let presence = Presence::try_from((elem, ns::JABBER_CLIENT)).unwrap();
         assert_eq!(presence.payloads.len(), 0);
         assert_eq!(presence.statuses.len(), 1);
         assert_eq!(presence.statuses[""], "");
@@ -469,16 +433,10 @@ mod tests {
 
     #[test]
     fn test_status() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<presence xmlns='jabber:client'><status>Here!</status></presence>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element =
-            "<presence xmlns='jabber:component:accept'><status>Here!</status></presence>"
-                .parse()
-                .unwrap();
-        let presence = Presence::try_from(elem).unwrap();
+        let presence = Presence::try_from((elem, ns::JABBER_CLIENT)).unwrap();
         assert_eq!(presence.payloads.len(), 0);
         assert_eq!(presence.statuses.len(), 1);
         assert_eq!(presence.statuses[""], "Here!");
@@ -486,11 +444,8 @@ mod tests {
 
     #[test]
     fn test_multiple_statuses() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<presence xmlns='jabber:client'><status>Here!</status><status xml:lang='fr'>Là!</status></presence>".parse().unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<presence xmlns='jabber:component:accept'><status>Here!</status><status xml:lang='fr'>Là!</status></presence>".parse().unwrap();
-        let presence = Presence::try_from(elem).unwrap();
+        let presence = Presence::try_from((elem, ns::JABBER_CLIENT)).unwrap();
         assert_eq!(presence.payloads.len(), 0);
         assert_eq!(presence.statuses.len(), 2);
         assert_eq!(presence.statuses[""], "Here!");
@@ -499,11 +454,8 @@ mod tests {
 
     #[test]
     fn test_invalid_multiple_statuses() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<presence xmlns='jabber:client'><status xml:lang='fr'>Here!</status><status xml:lang='fr'>Là!</status></presence>".parse().unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<presence xmlns='jabber:component:accept'><status xml:lang='fr'>Here!</status><status xml:lang='fr'>Là!</status></presence>".parse().unwrap();
-        let error = Presence::try_from(elem).unwrap_err();
+        let error = Presence::try_from((elem, ns::JABBER_CLIENT)).unwrap_err();
         let message = match error {
             Error::ParseError(string) => string,
             _ => panic!(),
@@ -516,32 +468,20 @@ mod tests {
 
     #[test]
     fn test_priority() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<presence xmlns='jabber:client'><priority>-1</priority></presence>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element =
-            "<presence xmlns='jabber:component:accept'><priority>-1</priority></presence>"
-                .parse()
-                .unwrap();
-        let presence = Presence::try_from(elem).unwrap();
+        let presence = Presence::try_from((elem, ns::JABBER_CLIENT)).unwrap();
         assert_eq!(presence.payloads.len(), 0);
         assert_eq!(presence.priority, -1i8);
     }
 
     #[test]
     fn test_invalid_priority() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<presence xmlns='jabber:client'><priority>128</priority></presence>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element =
-            "<presence xmlns='jabber:component:accept'><priority>128</priority></presence>"
-                .parse()
-                .unwrap();
-        let error = Presence::try_from(elem).unwrap_err();
+        let error = Presence::try_from((elem, ns::JABBER_CLIENT)).unwrap_err();
         match error {
             Error::ParseIntError(_) => (),
             _ => panic!(),
@@ -550,16 +490,10 @@ mod tests {
 
     #[test]
     fn test_unknown_child() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<presence xmlns='jabber:client'><test xmlns='invalid'/></presence>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element =
-            "<presence xmlns='jabber:component:accept'><test xmlns='invalid'/></presence>"
-                .parse()
-                .unwrap();
-        let presence = Presence::try_from(elem).unwrap();
+        let presence = Presence::try_from((elem, ns::JABBER_CLIENT)).unwrap();
         let payload = &presence.payloads[0];
         assert!(payload.is("test", "invalid"));
     }
@@ -567,16 +501,10 @@ mod tests {
     #[cfg(not(feature = "disable-validation"))]
     #[test]
     fn test_invalid_status_child() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<presence xmlns='jabber:client'><status><coucou/></status></presence>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element =
-            "<presence xmlns='jabber:component:accept'><status><coucou/></status></presence>"
-                .parse()
-                .unwrap();
-        let error = Presence::try_from(elem).unwrap_err();
+        let error = Presence::try_from((elem, ns::JABBER_CLIENT)).unwrap_err();
         let message = match error {
             Error::ParseError(string) => string,
             _ => panic!(),
@@ -587,16 +515,10 @@ mod tests {
     #[cfg(not(feature = "disable-validation"))]
     #[test]
     fn test_invalid_attribute() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<presence xmlns='jabber:client'><status coucou=''/></presence>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element =
-            "<presence xmlns='jabber:component:accept'><status coucou=''/></presence>"
-                .parse()
-                .unwrap();
-        let error = Presence::try_from(elem).unwrap_err();
+        let error = Presence::try_from((elem, ns::JABBER_CLIENT)).unwrap_err();
         let message = match error {
             Error::ParseError(string) => string,
             _ => panic!(),
@@ -609,33 +531,33 @@ mod tests {
         let status = Status::from("Hello world!");
         let mut presence = Presence::new(Type::Unavailable);
         presence.statuses.insert(String::from(""), status);
-        let elem: Element = presence.into();
-        assert!(elem.is("presence", ns::DEFAULT_NS));
-        assert!(elem.children().next().unwrap().is("status", ns::DEFAULT_NS));
+        let elem = presence.into_element(ns::JABBER_CLIENT);
+        assert!(elem.is("presence", ns::JABBER_CLIENT));
+        assert!(elem.children().next().unwrap().is("status", ns::JABBER_CLIENT));
     }
 
     #[test]
     fn test_serialise_priority() {
         let presence = Presence::new(Type::None).with_priority(42);
-        let elem: Element = presence.into();
-        assert!(elem.is("presence", ns::DEFAULT_NS));
+        let elem = presence.into_element(ns::JABBER_CLIENT);
+        assert!(elem.is("presence", ns::JABBER_CLIENT));
         let priority = elem.children().next().unwrap();
-        assert!(priority.is("priority", ns::DEFAULT_NS));
+        assert!(priority.is("priority", ns::JABBER_CLIENT));
         assert_eq!(priority.text(), "42");
     }
 
     #[test]
     fn presence_with_to() {
         let presence = Presence::new(Type::None);
-        let elem: Element = presence.into();
+        let elem = presence.into_element(ns::JABBER_CLIENT);
         assert_eq!(elem.attr("to"), None);
 
         let presence = Presence::new(Type::None).with_to(Jid::Bare(BareJid::domain("localhost")));
-        let elem: Element = presence.into();
+        let elem = presence.into_element(ns::JABBER_CLIENT);
         assert_eq!(elem.attr("to"), Some("localhost"));
 
         let presence = Presence::new(Type::None).with_to(BareJid::domain("localhost"));
-        let elem: Element = presence.into();
+        let elem = presence.into_element(ns::JABBER_CLIENT);
         assert_eq!(elem.attr("to"), Some("localhost"));
 
         let presence = Presence::new(Type::None).with_to(Jid::Full(FullJid::new(
@@ -643,12 +565,12 @@ mod tests {
             "localhost",
             "coucou",
         )));
-        let elem: Element = presence.into();
+        let elem = presence.into_element(ns::JABBER_CLIENT);
         assert_eq!(elem.attr("to"), Some("test@localhost/coucou"));
 
         let presence =
             Presence::new(Type::None).with_to(FullJid::new("test", "localhost", "coucou"));
-        let elem: Element = presence.into();
+        let elem = presence.into_element(ns::JABBER_CLIENT);
         assert_eq!(elem.attr("to"), Some("test@localhost/coucou"));
     }
 }

@@ -264,13 +264,3 @@ pub const BOOKMARKS2_COMPAT_PEP: &str = "urn:xmpp:bookmarks:1#compat-pep";
 
 /// XEP-0421: Anonymous unique occupant identifiers for MUCs
 pub const OID: &str = "urn:xmpp:occupant-id:0";
-
-/// Alias for the main namespace of the stream, that is "jabber:client" when
-/// the component feature isn’t enabled.
-#[cfg(not(feature = "component"))]
-pub const DEFAULT_NS: &str = JABBER_CLIENT;
-
-/// Alias for the main namespace of the stream, that is
-/// "jabber:component:accept" when the component feature is enabled.
-#[cfg(feature = "component")]
-pub const DEFAULT_NS: &str = COMPONENT_ACCEPT;
