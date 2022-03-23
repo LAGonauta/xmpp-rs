@@ -22,7 +22,7 @@ use xmpp_parsers::{
         NodeName,
     },
     stanza_error::{DefinedCondition, ErrorType, StanzaError},
-    Element, Jid,
+    Jid,
 };
 
 #[tokio::main]
@@ -52,10 +52,10 @@ async fn main() {
 
                 let caps = get_disco_caps(&disco_info, "https://gitlab.com/xmpp-rs/tokio-xmpp");
                 let presence = make_presence(caps);
-                client.send_stanza(presence.into()).await.unwrap();
+                client.send_stanza(presence).await.unwrap();
             } else if let Some(stanza) = event.into_stanza() {
-                if stanza.is("iq", "jabber:client") {
-                    let iq = Iq::try_from(stanza).unwrap();
+                if stanza.is("iq", ns::JABBER_CLIENT) {
+                    let iq = Iq::try_from((stanza, ns::JABBER_CLIENT)).unwrap();
                     if let IqType::Get(payload) = iq.payload {
                         if payload.is("query", ns::DISCO_INFO) {
                             let query = DiscoInfoQuery::try_from(payload);
@@ -65,7 +65,7 @@ async fn main() {
                                     disco.node = query.node;
                                     let iq = Iq::from_result(iq.id, Some(disco))
                                         .with_to(iq.from.unwrap());
-                                    client.send_stanza(iq.into()).await.unwrap();
+                                    client.send_stanza(iq).await.unwrap();
                                 }
                                 Err(err) => client
                                     .send_stanza(make_error(
@@ -110,8 +110,8 @@ async fn main() {
                             .await
                             .unwrap();
                     }
-                } else if stanza.is("message", "jabber:client") {
-                    let message = Message::try_from(stanza).unwrap();
+                } else if stanza.is("message", ns::JABBER_CLIENT) {
+                    let message = Message::try_from((stanza, ns::JABBER_CLIENT)).unwrap();
                     let from = message.from.clone().unwrap();
                     if let Some(body) = message.get_best_body(vec!["en"]) {
                         if body.0 == "die" {
@@ -136,14 +136,14 @@ async fn main() {
                                                 from.clone()
                                             );
                                             let iq = download_avatar(from.clone());
-                                            client.send_stanza(iq.into()).await.unwrap();
+                                            client.send_stanza(iq).await.unwrap();
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                } else if stanza.is("presence", "jabber:client") {
+                } else if stanza.is("presence", ns::JABBER_CLIENT) {
                     // Nothing to do here.
                     ()
                 } else {
@@ -163,10 +163,9 @@ fn make_error(
     type_: ErrorType,
     condition: DefinedCondition,
     text: &str,
-) -> Element {
+) -> Iq {
     let error = StanzaError::new(type_, condition, "en", text);
-    let iq = Iq::from_error(id, error).with_to(to);
-    iq.into()
+    Iq::from_error(id, error).with_to(to)
 }
 
 fn make_disco() -> DiscoInfoResult {

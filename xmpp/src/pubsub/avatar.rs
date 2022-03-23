@@ -42,7 +42,7 @@ pub(crate) async fn handle_metadata_pubsub_event(
                     events.push(Event::AvatarRetrieved(from.clone(), filename));
                 } else {
                     let iq = download_avatar(from);
-                    let _ = agent.client.send_stanza(iq.into()).await;
+                    let _ = agent.client.send_stanza(iq).await;
                 }
             }
         }

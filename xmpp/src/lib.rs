@@ -208,7 +208,7 @@ impl Agent {
         let mut presence = Presence::new(PresenceType::None).with_to(Jid::Full(room_jid));
         presence.add_payload(muc);
         presence.set_status(String::from(lang), String::from(status));
-        let _ = self.client.send_stanza(presence.into()).await;
+        let _ = self.client.send_stanza(presence).await;
     }
 
     pub async fn send_message(
@@ -223,7 +223,7 @@ impl Agent {
         message
             .bodies
             .insert(String::from(lang), Body(String::from(text)));
-        let _ = self.client.send_stanza(message.into()).await;
+        let _ = self.client.send_stanza(message).await;
     }
 
     fn make_initial_presence(disco: &DiscoInfoResult, node: &str) -> Presence {
@@ -250,8 +250,7 @@ impl Agent {
                         let mut disco_info = self.disco.clone();
                         disco_info.node = query.node;
                         let iq = Iq::from_result(iq.id, Some(disco_info))
-                            .with_to(iq.from.unwrap())
-                            .into();
+                            .with_to(iq.from.unwrap());
                         let _ = self.client.send_stanza(iq).await;
                     }
                     Err(err) => {
@@ -262,8 +261,7 @@ impl Agent {
                             &format!("{}", err),
                         );
                         let iq = Iq::from_error(iq.id, error)
-                            .with_to(iq.from.unwrap())
-                            .into();
+                            .with_to(iq.from.unwrap());
                         let _ = self.client.send_stanza(iq).await;
                     }
                 }
@@ -276,8 +274,7 @@ impl Agent {
                     "No handler defined for this kind of iq.",
                 );
                 let iq = Iq::from_error(iq.id, error)
-                    .with_to(iq.from.unwrap())
-                    .into();
+                    .with_to(iq.from.unwrap());
                 let _ = self.client.send_stanza(iq).await;
             }
         } else if let IqType::Result(Some(payload)) = iq.payload {
@@ -301,8 +298,7 @@ impl Agent {
                 "No handler defined for this kind of iq.",
             );
             let iq = Iq::from_error(iq.id, error)
-                .with_to(iq.from.unwrap())
-                .into();
+                .with_to(iq.from.unwrap());
             let _ = self.client.send_stanza(iq).await;
         }
 
@@ -369,7 +365,7 @@ impl Agent {
 
             match event {
                 TokioXmppEvent::Online { resumed: false, .. } => {
-                    let presence = Self::make_initial_presence(&self.disco, &self.node).into();
+                    let presence = Self::make_initial_presence(&self.disco, &self.node);
                     let _ = self.client.send_stanza(presence).await;
                     events.push(Event::Online);
                     // TODO: only send this when the ContactList feature is enabled.
@@ -379,12 +375,11 @@ impl Agent {
                             ver: None,
                             items: vec![],
                         },
-                    )
-                    .into();
+                    );
                     let _ = self.client.send_stanza(iq).await;
                     // TODO: only send this when the JoinRooms feature is enabled.
                     let iq =
-                        Iq::from_get("bookmarks", PubSub::Items(Items::new(ns::BOOKMARKS2))).into();
+                        Iq::from_get("bookmarks", PubSub::Items(Items::new(ns::BOOKMARKS2)));
                     let _ = self.client.send_stanza(iq).await;
                 }
                 TokioXmppEvent::Online { resumed: true, .. } => {}
@@ -392,16 +387,16 @@ impl Agent {
                     events.push(Event::Disconnected);
                 }
                 TokioXmppEvent::Stanza(elem) => {
-                    if elem.is("iq", "jabber:client") {
-                        let iq = Iq::try_from(elem).unwrap();
+                    if elem.is("iq", ns::JABBER_CLIENT) {
+                        let iq = Iq::try_from((elem, ns::JABBER_CLIENT)).unwrap();
                         let new_events = self.handle_iq(iq).await;
                         events.extend(new_events);
-                    } else if elem.is("message", "jabber:client") {
-                        let message = Message::try_from(elem).unwrap();
+                    } else if elem.is("message", ns::JABBER_CLIENT) {
+                        let message = Message::try_from((elem, ns::JABBER_CLIENT)).unwrap();
                         let new_events = self.handle_message(message).await;
                         events.extend(new_events);
-                    } else if elem.is("presence", "jabber:client") {
-                        let presence = Presence::try_from(elem).unwrap();
+                    } else if elem.is("presence", ns::JABBER_CLIENT) {
+                        let presence = Presence::try_from((elem, ns::JABBER_CLIENT)).unwrap();
                         let new_events = self.handle_presence(presence).await;
                         events.extend(new_events);
                     } else if elem.is("error", "http://etherx.jabber.org/streams") {

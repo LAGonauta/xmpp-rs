@@ -34,7 +34,7 @@ pub async fn auth<S: AsyncRead + AsyncWrite + Unpin>(
                 XMPPMechanism::from_str(mechanism.name()).map_err(ProtocolError::Parsers)?;
 
             stream
-                .send_stanza(Auth {
+                .send_element(Auth {
                     mechanism: mechanism_name,
                     data: initial,
                 })
@@ -49,7 +49,7 @@ pub async fn auth<S: AsyncRead + AsyncWrite + Unpin>(
                                 .map_err(|e| AuthError::Sasl(e))?;
 
                             // Send response and loop
-                            stream.send_stanza(Response { data: response }).await?;
+                            stream.send_element(Response { data: response }).await?;
                         } else if let Ok(_) = Success::try_from(stanza.clone()) {
                             return Ok(stream.into_inner());
                         } else if let Ok(failure) = Failure::try_from(stanza.clone()) {
