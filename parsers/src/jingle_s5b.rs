@@ -175,7 +175,7 @@ impl TryFrom<Element> for Transport {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<Transport, Error> {
-        check_self!(elem, "transport", JINGLE_S5B);
+        check_self!(elem, "transport", crate::ns::JINGLE_S5B);
         check_no_unknown_attributes!(elem, "transport", ["sid", "dstaddr", "mode"]);
         let sid = get_attr!(elem, "sid", Required);
         let dstaddr = get_attr!(elem, "dstaddr", Option);

@@ -245,7 +245,7 @@ impl TryFrom<Element> for StanzaError {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<StanzaError, Error> {
-        check_self!(elem, "error", DEFAULT_NS);
+        check_self!(elem, "error", crate::ns::DEFAULT_NS);
         check_no_unknown_attributes!(elem, "error", ["type", "by"]);
 
         let mut stanza_error = StanzaError {

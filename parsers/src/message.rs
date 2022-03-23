@@ -153,7 +153,7 @@ impl TryFrom<Element> for Message {
     type Error = Error;
 
     fn try_from(root: Element) -> Result<Message, Error> {
-        check_self!(root, "message", DEFAULT_NS);
+        check_self!(root, "message", crate::ns::DEFAULT_NS);
         let from = get_attr!(root, "from", Option);
         let to = get_attr!(root, "to", Option);
         let id = get_attr!(root, "id", Option);

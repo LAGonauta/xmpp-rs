@@ -143,7 +143,7 @@ impl TryFrom<Element> for Iq {
     type Error = Error;
 
     fn try_from(root: Element) -> Result<Iq, Error> {
-        check_self!(root, "iq", DEFAULT_NS);
+        check_self!(root, "iq", crate::ns::DEFAULT_NS);
         let from = get_attr!(root, "from", Option);
         let to = get_attr!(root, "to", Option);
         let id = get_attr!(root, "id", Required);

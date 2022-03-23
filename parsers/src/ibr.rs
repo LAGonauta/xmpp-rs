@@ -39,7 +39,7 @@ impl TryFrom<Element> for Query {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<Query, Error> {
-        check_self!(elem, "query", REGISTER, "IBR query");
+        check_self!(elem, "query", crate::ns::REGISTER, "IBR query");
         let mut query = Query {
             registered: false,
             fields: HashMap::new(),

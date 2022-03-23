@@ -248,7 +248,7 @@ impl TryFrom<Element> for Presence {
     type Error = Error;
 
     fn try_from(root: Element) -> Result<Presence, Error> {
-        check_self!(root, "presence", DEFAULT_NS);
+        check_self!(root, "presence", crate::ns::DEFAULT_NS);
         let mut show = None;
         let mut priority = None;
         let mut presence = Presence {

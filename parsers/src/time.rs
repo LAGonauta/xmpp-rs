@@ -32,7 +32,7 @@ impl TryFrom<Element> for TimeResult {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<TimeResult, Error> {
-        check_self!(elem, "time", TIME);
+        check_self!(elem, "time", crate::ns::TIME);
         check_no_attributes!(elem, "time");
 
         let mut tzo = None;

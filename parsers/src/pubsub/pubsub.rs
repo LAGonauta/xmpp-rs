@@ -185,7 +185,7 @@ impl TryFrom<Element> for SubscribeOptions {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<Self, Error> {
-        check_self!(elem, "subscribe-options", PUBSUB);
+        check_self!(elem, "subscribe-options", crate::ns::PUBSUB);
         check_no_attributes!(elem, "subscribe-options");
         let mut required = false;
         for child in elem.children() {
@@ -342,7 +342,7 @@ impl TryFrom<Element> for PubSub {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<PubSub, Error> {
-        check_self!(elem, "pubsub", PUBSUB);
+        check_self!(elem, "pubsub", crate::ns::PUBSUB);
         check_no_attributes!(elem, "pubsub");
 
         let mut payload = None;

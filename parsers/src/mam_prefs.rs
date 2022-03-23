@@ -48,7 +48,7 @@ impl TryFrom<Element> for Prefs {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<Prefs, Error> {
-        check_self!(elem, "prefs", MAM);
+        check_self!(elem, "prefs", crate::ns::MAM);
         check_no_unknown_attributes!(elem, "prefs", ["default"]);
         let mut always = vec![];
         let mut never = vec![];

@@ -131,7 +131,7 @@ impl TryFrom<Element> for File {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<File, Error> {
-        check_self!(elem, "file", JINGLE_FT);
+        check_self!(elem, "file", crate::ns::JINGLE_FT);
         check_no_attributes!(elem, "file");
 
         let mut file = File {
@@ -234,7 +234,7 @@ impl TryFrom<Element> for Description {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<Description, Error> {
-        check_self!(elem, "description", JINGLE_FT, "JingleFT description");
+        check_self!(elem, "description", crate::ns::JINGLE_FT, "JingleFT description");
         check_no_attributes!(elem, "JingleFT description");
         let mut file = None;
         for child in elem.children() {
@@ -281,7 +281,7 @@ impl TryFrom<Element> for Checksum {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<Checksum, Error> {
-        check_self!(elem, "checksum", JINGLE_FT);
+        check_self!(elem, "checksum", crate::ns::JINGLE_FT);
         check_no_unknown_attributes!(elem, "checksum", ["name", "creator"]);
         let mut file = None;
         for child in elem.children() {

@@ -65,7 +65,7 @@ pub struct Erase {
 impl TryFrom<Element> for Erase {
     type Error = Error;
     fn try_from(elem: Element) -> Result<Erase, Error> {
-        check_self!(elem, "e", RTT);
+        check_self!(elem, "e", crate::ns::RTT);
         check_no_unknown_attributes!(elem, "e", ["p", "n"]);
         let pos = get_attr!(elem, "p", Option);
         let num = get_attr!(elem, "n", Option).unwrap_or(1);
@@ -170,7 +170,7 @@ pub struct Rtt {
 impl TryFrom<Element> for Rtt {
     type Error = Error;
     fn try_from(elem: Element) -> Result<Rtt, Error> {
-        check_self!(elem, "rtt", RTT);
+        check_self!(elem, "rtt", crate::ns::RTT);
 
         check_no_unknown_attributes!(elem, "rtt", ["seq", "event", "id"]);
         let seq = get_attr!(elem, "seq", Required);

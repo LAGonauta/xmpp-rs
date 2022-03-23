@@ -32,7 +32,7 @@ impl TryFrom<Element> for SetQuery {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<SetQuery, Error> {
-        check_self!(elem, "set", RSM, "RSM set");
+        check_self!(elem, "set", crate::ns::RSM, "RSM set");
         let mut set = SetQuery {
             max: None,
             after: None,
@@ -112,7 +112,7 @@ impl TryFrom<Element> for SetResult {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<SetResult, Error> {
-        check_self!(elem, "set", RSM, "RSM set");
+        check_self!(elem, "set", crate::ns::RSM, "RSM set");
         let mut set = SetResult {
             first: None,
             first_index: None,

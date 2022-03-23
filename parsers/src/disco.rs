@@ -118,7 +118,7 @@ impl TryFrom<Element> for DiscoInfoResult {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<DiscoInfoResult, Error> {
-        check_self!(elem, "query", DISCO_INFO, "disco#info result");
+        check_self!(elem, "query", crate::ns::DISCO_INFO, "disco#info result");
         check_no_unknown_attributes!(elem, "disco#info result", ["node"]);
 
         let mut result = DiscoInfoResult {

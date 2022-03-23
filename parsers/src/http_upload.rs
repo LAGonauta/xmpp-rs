@@ -44,7 +44,7 @@ pub enum Header {
 impl TryFrom<Element> for Header {
     type Error = Error;
     fn try_from(elem: Element) -> Result<Header, Error> {
-        check_self!(elem, "header", HTTP_UPLOAD);
+        check_self!(elem, "header", crate::ns::HTTP_UPLOAD);
         check_no_children!(elem, "header");
         check_no_unknown_attributes!(elem, "header", ["name"]);
         let name: String = get_attr!(elem, "name", Required);

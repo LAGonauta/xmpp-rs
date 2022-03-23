@@ -136,7 +136,7 @@ impl TryFrom<Element> for PubSubEvent {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<PubSubEvent, Error> {
-        check_self!(elem, "event", PUBSUB_EVENT);
+        check_self!(elem, "event", crate::ns::PUBSUB_EVENT);
         check_no_attributes!(elem, "event");
 
         let mut payload = None;
