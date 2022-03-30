@@ -8,9 +8,14 @@
 
 use futures::stream::StreamExt;
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::convert::TryFrom;
+#[cfg(feature = "omemo")]
+use std::convert::TryInto;
 use std::rc::Rc;
 use tokio_xmpp::{AsyncClient as TokioXmppClient, Event as TokioXmppEvent};
+#[cfg(feature = "omemo")]
+use xmpp_omemo::Omemo;
 use xmpp_parsers::{
     bookmarks2::Conference,
     caps::{compute_disco, hash_caps, Caps},
@@ -29,6 +34,7 @@ use xmpp_parsers::{
     stanza_error::{DefinedCondition, ErrorType, StanzaError},
     BareJid, FullJid, Jid,
 };
+
 #[macro_use]
 extern crate log;
 
@@ -151,6 +157,13 @@ impl ClientBuilder<'_> {
         if self.features.contains(&ClientFeature::JoinRooms) {
             features.push(Feature::new(format!("{}+notify", ns::BOOKMARKS2)));
         }
+        #[cfg(feature = "omemo")]
+        {
+            features.push(Feature::new(format!(
+                "{}+notify",
+                ns::LEGACY_OMEMO_DEVICELIST
+            )));
+        }
         DiscoInfoResult {
             node: None,
             identities,
@@ -159,15 +172,19 @@ impl ClientBuilder<'_> {
         }
     }
 
-    pub fn build(self) -> Result<Agent, Error> {
+    pub async fn build(self) -> Result<Agent, Error> {
         let client = TokioXmppClient::new(self.jid, self.password)?;
-        Ok(self.build_impl(client)?)
+        Ok(self.build_impl(client).await?)
     }
 
     // This function is meant to be used for testing build
-    pub(crate) fn build_impl(self, client: TokioXmppClient) -> Result<Agent, Error> {
+    pub(crate) async fn build_impl(self, client: TokioXmppClient) -> Result<Agent, Error> {
         let disco = self.make_disco();
         let node = self.website;
+        #[cfg(feature = "omemo")]
+        let omemo = Omemo::new("omemo.db", self.jid.parse().unwrap())
+            .await
+            .unwrap();
 
         let agent = Agent {
             client,
@@ -175,6 +192,8 @@ impl ClientBuilder<'_> {
             lang: Rc::new(self.lang),
             disco,
             node,
+            #[cfg(feature = "omemo")]
+            omemo,
         };
 
         Ok(agent)
@@ -187,6 +206,8 @@ pub struct Agent {
     lang: Rc<Vec<String>>,
     disco: DiscoInfoResult,
     node: String,
+    #[cfg(feature = "omemo")]
+    omemo: Omemo,
 }
 
 impl Agent {
@@ -224,6 +245,18 @@ impl Agent {
             .bodies
             .insert(String::from(lang), Body(String::from(text)));
         let _ = self.client.send_stanza(message.into()).await;
+    }
+
+    #[cfg(feature = "omemo")]
+    pub async fn send_encrypted_message(&mut self, recipient: BareJid, text: String) {
+        for resp in self
+            .omemo
+            .send_encrypted_message(text, recipient)
+            .await
+            .unwrap()
+        {
+            self.client.send_stanza(resp).await.unwrap()
+        }
     }
 
     fn make_initial_presence(disco: &DiscoInfoResult, node: &str) -> Presence {
@@ -289,7 +322,7 @@ impl Agent {
                     events.push(Event::ContactAdded(item));
                 }
             } else if payload.is("pubsub", ns::PUBSUB) {
-                let new_events = pubsub::handle_iq_result(&from, payload);
+                let new_events = pubsub::handle_iq_result(&from, payload, self).await;
                 events.extend(new_events);
             }
         } else if let IqType::Set(_) = iq.payload {
@@ -309,9 +342,33 @@ impl Agent {
         events
     }
 
-    async fn handle_message(&mut self, message: Message) -> Vec<Event> {
+    async fn handle_message(&mut self, mut message: Message) -> Vec<Event> {
         let mut events = vec![];
         let from = message.from.clone().unwrap();
+        while let Some(child) = message.payloads.pop() {
+            match (child.name(), child.ns().as_str()) {
+                ("event", ns::PUBSUB_EVENT) => {
+                    let new_events = pubsub::handle_event(&from, child, self).await;
+                    events.extend(new_events);
+                }
+                #[cfg(feature = "omemo")]
+                ("encrypted", ns::LEGACY_OMEMO) => {
+                    let (responses, decrypted) = self
+                        .omemo
+                        .decrypt_message(child.try_into().unwrap(), from.clone().into())
+                        .await
+                        .unwrap();
+                    for resp in responses {
+                        self.client.send_stanza(resp).await.unwrap();
+                    }
+                    if let Some(decrypted) = decrypted {
+                        message.bodies = BTreeMap::new();
+                        message.bodies.insert("en".to_string(), Body(decrypted));
+                    }
+                }
+                _ => {}
+            }
+        }
         let langs: Vec<&str> = self.lang.iter().map(String::as_str).collect();
         match message.get_best_body(langs) {
             Some((_lang, body)) => match message.type_ {
@@ -330,12 +387,6 @@ impl Agent {
                 _ => (),
             },
             None => (),
-        }
-        for child in message.payloads {
-            if child.is("event", ns::PUBSUB_EVENT) {
-                let new_events = pubsub::handle_event(&from, child, self).await;
-                events.extend(new_events);
-            }
         }
 
         events
@@ -436,7 +487,7 @@ mod tests {
             .enable_feature(ClientFeature::Avatars)
             .enable_feature(ClientFeature::ContactList);
 
-        let mut agent: Agent = client_builder.build_impl(client).unwrap();
+        let mut agent: Agent = client_builder.build_impl(client).await.unwrap();
 
         while let Some(events) = agent.wait_for_events().await {
             assert!(match events[0] {

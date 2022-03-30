@@ -30,6 +30,7 @@ async fn main() -> Result<(), Option<()>> {
         .enable_feature(ClientFeature::ContactList)
         .enable_feature(ClientFeature::JoinRooms)
         .build()
+        .await
         .unwrap();
 
     while let Some(events) = client.wait_for_events().await {
