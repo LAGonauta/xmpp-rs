@@ -51,7 +51,7 @@ pub(crate) async fn handle_event(from: &Jid, elem: Element, agent: &mut Agent) -
                 }
                 #[cfg(feature = "omemo")]
                 ref node if node == ns::LEGACY_OMEMO_DEVICELIST => {
-                    for resp in agent.omemo.process_devicelist(&from, items).await.unwrap() {
+                    for resp in agent.omemo.process_devicelist(&from, items.into_iter().map(|x| x.0).collect()).await.unwrap() {
                         agent.client.send_stanza(resp).await.unwrap();
                     }
                 }
@@ -135,6 +135,12 @@ pub(crate) async fn handle_iq_result(
                     .await
                     .unwrap()
                 {
+                    agent.client.send_stanza(resp).await.unwrap();
+                }
+            }
+            #[cfg(feature = "omemo")]
+            ref node if node == ns::LEGACY_OMEMO_DEVICELIST => {
+                for resp in agent.omemo.process_devicelist(&from, items.items.into_iter().map(|x| x.0).collect()).await.unwrap() {
                     agent.client.send_stanza(resp).await.unwrap();
                 }
             }

@@ -249,14 +249,17 @@ impl Agent {
 
     #[cfg(feature = "omemo")]
     pub async fn send_encrypted_message(&mut self, recipient: BareJid, text: String) {
-        for resp in self
+        match self
             .omemo
             .send_encrypted_message(text, recipient)
-            .await
-            .unwrap()
-        {
-            self.client.send_stanza(resp).await.unwrap()
-        }
+            .await {
+            Err(e) => log::warn!("could not encrypt message: {}", e),
+            Ok(responses) => {
+                for resp in responses {
+                    let _ = self.client.send_stanza(resp).await;
+                }
+            }
+            }
     }
 
     fn make_initial_presence(disco: &DiscoInfoResult, node: &str) -> Presence {
@@ -334,7 +337,7 @@ impl Agent {
                 "No handler defined for this kind of iq.",
             );
             let iq = Iq::from_error(iq.id, error)
-                .with_to(iq.from.unwrap())
+                .with_to(iq.from.unwrap_or_else(|| self.client.bound_jid().unwrap().clone()))
                 .into();
             let _ = self.client.send_stanza(iq).await;
         }

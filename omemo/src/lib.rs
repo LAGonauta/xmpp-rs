@@ -11,7 +11,6 @@ use xmpp_parsers::iq::Iq;
 use xmpp_parsers::legacy_omemo::*;
 use xmpp_parsers::message::{Body, Message, MessageType};
 use xmpp_parsers::ns;
-use xmpp_parsers::pubsub::event::Item as PubSubEventItem;
 use xmpp_parsers::pubsub::pubsub::{Item, Items, PubSub, Publish};
 use xmpp_parsers::pubsub::{Item as PubSubItem, ItemId, NodeName};
 use xmpp_parsers::{BareJid, Element, Jid};
@@ -36,8 +35,10 @@ pub enum OmemoError {
     InvalidMessage,
     #[error("Invalid bundle data")]
     InvalidBundle,
-    #[error("Did not get a device list. Receiver does not support legacy OMEMO?")]
-    NoDeviceList,
+    #[error("Invalid device list data")]
+    InvalidDeviceList,
+    #[error("We didn't get our own device list. Make sure your server fully supports PEP (XEP 0163).")]
+    NoOwnDeviceList,
 }
 
 pub type OmemoResult<T = ()> = Result<T, OmemoError>;
@@ -159,15 +160,22 @@ impl Omemo {
         Ok(requests)
     }
 
-    pub async fn request_missing_bundles(&mut self, to: &BareJid) -> OmemoResult<Vec<Element>> {
+    async fn request_missing_bundles(&mut self, to: &BareJid) -> OmemoResult<Vec<Element>> {
         let mut requests = vec![];
 
         let own_device_id = self.own_device_id().await?;
         let own_devices = self
             .device_lists
             .get(&self.own_jid)
-            .ok_or(OmemoError::NoDeviceList)?;
-        let contact_devices = self.device_lists.get(to).ok_or(OmemoError::NoDeviceList)?;
+            .ok_or(OmemoError::NoOwnDeviceList)?;
+        let contact_devices = match self.device_lists.get(to) {
+            Some(devices) => devices,
+            None => {
+                let pubsub = PubSub::Items(Items::new(ns::LEGACY_OMEMO_DEVICELIST));
+                let get_device_list = Iq::from_get(make_id(), pubsub).with_to(to.clone().into());
+                return Ok(vec![get_device_list.into()]);
+            },
+        };
         for device in own_devices {
             if *device == own_device_id {
                 continue;
@@ -208,18 +216,17 @@ impl Omemo {
     pub async fn process_devicelist(
         &mut self,
         from: &Jid,
-        mut items: Vec<PubSubEventItem>,
+        mut items: Vec<PubSubItem>,
     ) -> OmemoResult<Vec<Element>> {
         let from = BareJid::from(from.clone()); // maybe this should error if it was a FullJid?
         let mut device_list = DeviceList::try_from(
             items
                 .pop()
-                .ok_or(OmemoError::InvalidBundle)?
-                .0
+                .ok_or(OmemoError::InvalidDeviceList)?
                 .payload
-                .ok_or(OmemoError::InvalidBundle)?,
+                .ok_or(OmemoError::InvalidDeviceList)?,
         )
-        .map_err(|_| OmemoError::InvalidBundle)?;
+        .map_err(|_| OmemoError::InvalidDeviceList)?;
         self.device_lists.insert(
             from.clone(),
             device_list.devices.iter().map(|x| x.id).collect(),
@@ -269,6 +276,23 @@ impl Omemo {
                     .with_from(self.own_jid.clone().into())
                     .with_to(from.clone().into());
                 requests.push(get_device_bundle.into());
+            }
+        }
+
+        let device_bundle_requests = self.request_missing_bundles(&from).await?;
+        if device_bundle_requests.len() == 0 {
+            // now we know that all sessions are already established, send any queued messages
+            if let Some(queued_messages) = self.queued_messages.remove(&from) {
+                for message in queued_messages {
+                    requests.push(self.send_now(message, from.clone()).await?);
+                }
+            }
+        } else {
+            // only request the device bundles and establish a sessions if we have messages queued
+            if self.queued_messages.contains_key(&from) {
+                for req in device_bundle_requests {
+                    requests.push(req);
+                }
             }
         }
 
@@ -368,7 +392,7 @@ impl Omemo {
         }
     }
 
-    pub async fn send_now(&mut self, payload_text: String, to: BareJid) -> OmemoResult<Element> {
+    async fn send_now(&mut self, payload_text: String, to: BareJid) -> OmemoResult<Element> {
         let mut rng = rand::rngs::OsRng;
         let mut payload = payload_text.into_bytes();
         let aes_key: [u8; 16] = rng.gen();
@@ -395,13 +419,13 @@ impl Omemo {
         let mut keys = vec![];
         let mut recipients = vec![];
         let own_device_id = self.own_device_id().await?;
-        for device_id in self.device_lists.get(&to).ok_or(OmemoError::NoDeviceList)? {
+        for device_id in self.device_lists.get(&to).unwrap_or(&vec![]) {
             recipients.push((*device_id, ProtocolAddress::new(to.to_string(), *device_id)));
         }
         for device_id in self
             .device_lists
             .get(&self.own_jid)
-            .ok_or(OmemoError::NoDeviceList)?
+            .ok_or(OmemoError::NoOwnDeviceList)?
         {
             if *device_id == own_device_id {
                 continue;
