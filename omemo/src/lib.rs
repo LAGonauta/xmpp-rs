@@ -7,11 +7,12 @@ use libsignal_protocol::{
     SignalProtocolError, SignedPreKeyRecord, SignedPreKeyStore,
 };
 use log::info;
+use xmpp_parsers::data_forms::{DataForm, DataFormType, Field, FieldType};
 use xmpp_parsers::iq::Iq;
 use xmpp_parsers::legacy_omemo::*;
 use xmpp_parsers::message::{Body, Message, MessageType};
 use xmpp_parsers::ns;
-use xmpp_parsers::pubsub::pubsub::{Item, Items, PubSub, Publish};
+use xmpp_parsers::pubsub::pubsub::{Item, Items, PubSub, Publish, PublishOptions};
 use xmpp_parsers::pubsub::{Item as PubSubItem, ItemId, NodeName};
 use xmpp_parsers::{BareJid, Element, Jid};
 
@@ -58,6 +59,26 @@ fn make_id() -> String {
     hex::encode(&buf)
 }
 
+fn make_publish_options() -> PublishOptions {
+    PublishOptions {
+        form: Some(DataForm {
+            type_: DataFormType::Submit,
+            form_type: Some("http://jabber.org/protocol/pubsub#publish-options".to_string()),
+            title: None,
+            instructions: None,
+            fields: vec![Field {
+                var: String::from("pubsub#access_model"),
+                type_: FieldType::ListSingle,
+                label: None,
+                required: false,
+                options: vec![],
+                values: vec![String::from("open")],
+                media: vec![],
+            }],
+        }),
+    }
+}
+
 impl Omemo {
     pub async fn new<P: AsRef<Path>>(path: P, own_jid: BareJid) -> OmemoResult<Self> {
         let store = SledSignalProtocolStore::open(path).await?;
@@ -102,7 +123,7 @@ impl Omemo {
                 })];
                 let pubsub = PubSub::Publish {
                     publish: Publish { node, items },
-                    publish_options: None,
+                    publish_options: Some(make_publish_options()),
                 };
                 let resp = Iq::from_set(make_id(), pubsub).with_from(self.own_jid.clone().into());
                 responses.push(resp.into());
@@ -249,7 +270,7 @@ impl Omemo {
                     })];
                     let pubsub = PubSub::Publish {
                         publish: Publish { node, items },
-                        publish_options: None,
+                        publish_options: Some(make_publish_options()),
                     };
                     let resp =
                         Iq::from_set(make_id(), pubsub).with_from(self.own_jid.clone().into());
@@ -265,7 +286,7 @@ impl Omemo {
                     })];
                     let pubsub = PubSub::Publish {
                         publish: Publish { node, items },
-                        publish_options: None,
+                        publish_options: Some(make_publish_options()),
                     };
                     let resp =
                         Iq::from_set(make_id(), pubsub).with_from(self.own_jid.clone().into());
