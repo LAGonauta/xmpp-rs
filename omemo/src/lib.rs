@@ -37,7 +37,9 @@ pub enum OmemoError {
     InvalidBundle,
     #[error("Invalid device list data")]
     InvalidDeviceList,
-    #[error("We didn't get our own device list. Make sure your server fully supports PEP (XEP 0163).")]
+    #[error(
+        "We didn't get our own device list. Make sure your server fully supports PEP (XEP 0163)."
+    )]
     NoOwnDeviceList,
 }
 
@@ -174,7 +176,7 @@ impl Omemo {
                 let pubsub = PubSub::Items(Items::new(ns::LEGACY_OMEMO_DEVICELIST));
                 let get_device_list = Iq::from_get(make_id(), pubsub).with_to(to.clone().into());
                 return Ok(vec![get_device_list.into()]);
-            },
+            }
         };
         for device in own_devices {
             if *device == own_device_id {
