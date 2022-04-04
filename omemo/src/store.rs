@@ -60,7 +60,7 @@ impl SledIdentityKeyStore {
                 if !tree.contains_key(b"self")? {
                     let mut rng = rand::rngs::OsRng;
                     let key_pair = IdentityKeyPair::generate(&mut rng);
-                    let id = rng.gen();
+                    let id = rng.gen_range(1, i32::MAX as u32);
                     tree.compare_and_swap(
                         b"self",
                         None as Option<&[u8]>,

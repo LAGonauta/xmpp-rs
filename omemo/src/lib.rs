@@ -485,7 +485,7 @@ impl Omemo {
         }
         if !signed_pre_key_valid {
             let signed_pre_key_pair = KeyPair::generate(&mut rng);
-            let signed_pre_key_id = rng.gen();
+            let signed_pre_key_id = rng.gen_range(1, i32::MAX as u32);
             let signed_pre_key_public = signed_pre_key_pair.public_key.serialize();
             let signed_pre_key_signature = self
                 .store
@@ -530,7 +530,7 @@ impl Omemo {
         }
         while prekeys.len() < 100 {
             let pre_key_pair = KeyPair::generate(&mut rng);
-            let pre_key_id = rng.gen();
+            let pre_key_id = rng.gen_range(1, i32::MAX as u32);
             self.store
                 .save_pre_key(
                     pre_key_id,
