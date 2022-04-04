@@ -86,11 +86,7 @@ impl Omemo {
             .map_err(|_| OmemoError::InvalidBundle)?;
 
         let from = BareJid::from(from.clone());
-        let own_device_id = self
-            .store
-            .identity_store
-            .get_local_registration_id(None)
-            .await?;
+        let own_device_id = self.own_device_id().await?;
         if from == self.own_jid && device_id == own_device_id {
             let mut responses = vec![];
             if let Some(changed) = self.make_bundle(Some(bundle)).await? {
@@ -153,7 +149,7 @@ impl Omemo {
         .await?;
 
         let mut requests = vec![];
-        if self.is_ready_to_send(&from).await? {
+        if self.request_missing_bundles(&from).await?.len() == 0 {
             if let Some(queued_messages) = self.queued_messages.remove(&from) {
                 for message in queued_messages {
                     requests.push(self.send_now(message, from.clone()).await?);
@@ -163,25 +159,50 @@ impl Omemo {
         Ok(requests)
     }
 
-    pub async fn is_ready_to_send(&mut self, to: &BareJid) -> OmemoResult<bool> {
-        if let Some(device_list) = self.device_lists.get(to) {
-            let mut ready = true;
-            for device in device_list {
-                let address = ProtocolAddress::new(to.to_string(), *device);
-                if self
-                    .store
-                    .session_store
-                    .load_session(&address, None)
-                    .await?
-                    .is_none()
-                {
-                    ready = false;
-                }
+    pub async fn request_missing_bundles(&mut self, to: &BareJid) -> OmemoResult<Vec<Element>> {
+        let mut requests = vec![];
+
+        let own_device_id = self.own_device_id().await?;
+        let own_devices = self
+            .device_lists
+            .get(&self.own_jid)
+            .ok_or(OmemoError::NoDeviceList)?;
+        let contact_devices = self.device_lists.get(to).ok_or(OmemoError::NoDeviceList)?;
+        for device in own_devices {
+            if *device == own_device_id {
+                continue;
             }
-            Ok(ready)
-        } else {
-            Ok(false) // no device list
+            let address = ProtocolAddress::new(self.own_jid.to_string(), *device);
+            if self
+                .store
+                .session_store
+                .load_session(&address, None)
+                .await?
+                .is_none()
+            {
+                let node = format!("{}:{}", ns::LEGACY_OMEMO_BUNDLES, device);
+                let pubsub = PubSub::Items(Items::new(&node));
+                let get_device_bundle =
+                    Iq::from_get(make_id(), pubsub).with_to(self.own_jid.clone().into());
+                requests.push(get_device_bundle.into());
+            }
         }
+        for device in contact_devices {
+            let address = ProtocolAddress::new(to.to_string(), *device);
+            if self
+                .store
+                .session_store
+                .load_session(&address, None)
+                .await?
+                .is_none()
+            {
+                let node = format!("{}:{}", ns::LEGACY_OMEMO_BUNDLES, device);
+                let pubsub = PubSub::Items(Items::new(&node));
+                let get_device_bundle = Iq::from_get(make_id(), pubsub).with_to(to.clone().into());
+                requests.push(get_device_bundle.into());
+            }
+        }
+        Ok(requests)
     }
 
     pub async fn process_devicelist(
@@ -207,11 +228,7 @@ impl Omemo {
         let mut requests = vec![];
 
         if from == self.own_jid {
-            let own_device_id = self
-                .store
-                .identity_store
-                .get_local_registration_id(None)
-                .await?;
+            let own_device_id = self.own_device_id().await?;
             if !device_list.devices.iter().any(|x| x.id == own_device_id) {
                 if let Some(bundle) = self.make_bundle(None).await? {
                     info!("publishing initial bundle");
@@ -263,11 +280,7 @@ impl Omemo {
         encrypted: Encrypted,
         from: BareJid,
     ) -> OmemoResult<(Vec<Element>, Option<String>)> {
-        let own_device_id = self
-            .store
-            .identity_store
-            .get_local_registration_id(None)
-            .await?;
+        let own_device_id = self.own_device_id().await?;
         let key = match encrypted
             .header
             .keys
@@ -344,17 +357,10 @@ impl Omemo {
         payload_text: String,
         to: BareJid,
     ) -> OmemoResult<Vec<Element>> {
-        if self.is_ready_to_send(&to).await? {
+        let requests = self.request_missing_bundles(&to).await?;
+        if requests.len() == 0 {
             Ok(vec![self.send_now(payload_text, to).await?])
         } else {
-            let mut requests = vec![];
-            for id in self.device_lists.get(&to).unwrap_or(&vec![]) {
-                let node = format!("{}:{}", ns::LEGACY_OMEMO_BUNDLES, id);
-                let pubsub = PubSub::Items(Items::new(&node));
-                let get_device_bundle = Iq::from_get(make_id(), pubsub).with_to(to.clone().into());
-                requests.push(get_device_bundle.into());
-            }
-
             let mut queued = self.queued_messages.remove(&to).unwrap_or(vec![]);
             queued.push(payload_text);
             self.queued_messages.insert(to, queued);
@@ -387,9 +393,25 @@ impl Omemo {
         };
 
         let mut keys = vec![];
-        let device_ids = self.device_lists.get(&to).ok_or(OmemoError::NoDeviceList)?;
-        for device_id in device_ids {
-            let address = ProtocolAddress::new(to.to_string(), *device_id);
+        let mut recipients = vec![];
+        let own_device_id = self.own_device_id().await?;
+        for device_id in self.device_lists.get(&to).ok_or(OmemoError::NoDeviceList)? {
+            recipients.push((*device_id, ProtocolAddress::new(to.to_string(), *device_id)));
+        }
+        for device_id in self
+            .device_lists
+            .get(&self.own_jid)
+            .ok_or(OmemoError::NoDeviceList)?
+        {
+            if *device_id == own_device_id {
+                continue;
+            }
+            recipients.push((
+                *device_id,
+                ProtocolAddress::new(self.own_jid.to_string(), *device_id),
+            ));
+        }
+        for (device_id, address) in recipients {
             let encrypted_key = message_encrypt(
                 &key_and_tag,
                 &address,
@@ -401,23 +423,18 @@ impl Omemo {
             keys.push(match encrypted_key {
                 CiphertextMessage::SignalMessage(m) => Key {
                     data: m.serialized().to_vec(),
-                    rid: *device_id,
+                    rid: device_id,
                     prekey: IsPreKey::False,
                 },
                 CiphertextMessage::PreKeySignalMessage(m) => Key {
                     data: m.serialized().to_vec(),
-                    rid: *device_id,
+                    rid: device_id,
                     prekey: IsPreKey::True,
                 },
                 _ => todo!(), // FIXME
             });
         }
 
-        let own_device_id = self
-            .store
-            .identity_store
-            .get_local_registration_id(None)
-            .await?;
         let encrypted = Encrypted {
             header: Header {
                 sid: own_device_id,
@@ -439,6 +456,14 @@ impl Omemo {
         );
         message.payloads.push(encrypted.into());
         Ok(message.into())
+    }
+
+    async fn own_device_id(&self) -> OmemoResult<u32> {
+        Ok(self
+            .store
+            .identity_store
+            .get_local_registration_id(None)
+            .await?)
     }
 
     async fn make_bundle(&mut self, old_bundle: Option<Bundle>) -> OmemoResult<Option<Bundle>> {
