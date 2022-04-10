@@ -5,7 +5,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use super::Agent;
-use crate::Event;
+use crate::{make_id, Event};
 use std::convert::TryFrom;
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -52,7 +52,7 @@ pub(crate) async fn handle_metadata_pubsub_event(
 
 fn download_avatar(from: &Jid) -> Iq {
     Iq::from_get(
-        "coucou",
+        make_id(),
         PubSub::Items(Items {
             max_items: None,
             node: NodeName(String::from(ns::AVATAR_DATA)),

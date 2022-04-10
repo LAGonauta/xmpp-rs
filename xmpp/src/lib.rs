@@ -7,6 +7,7 @@
 #![deny(bare_trait_objects)]
 
 use futures::stream::StreamExt;
+use rand::Rng;
 use std::cell::RefCell;
 use std::convert::TryFrom;
 use std::rc::Rc;
@@ -187,6 +188,11 @@ pub struct Agent {
     lang: Rc<Vec<String>>,
     disco: DiscoInfoResult,
     node: String,
+}
+
+fn make_id() -> String {
+    let id: u64 = rand::thread_rng().gen();
+    format!("{}", id)
 }
 
 impl Agent {
@@ -374,7 +380,7 @@ impl Agent {
                     events.push(Event::Online);
                     // TODO: only send this when the ContactList feature is enabled.
                     let iq = Iq::from_get(
-                        "roster",
+                        make_id(),
                         Roster {
                             ver: None,
                             items: vec![],
@@ -384,7 +390,7 @@ impl Agent {
                     let _ = self.client.send_stanza(iq).await;
                     // TODO: only send this when the JoinRooms feature is enabled.
                     let iq =
-                        Iq::from_get("bookmarks", PubSub::Items(Items::new(ns::BOOKMARKS2))).into();
+                        Iq::from_get(make_id(), PubSub::Items(Items::new(ns::BOOKMARKS2))).into();
                     let _ = self.client.send_stanza(iq).await;
                 }
                 TokioXmppEvent::Online { resumed: true, .. } => {}
