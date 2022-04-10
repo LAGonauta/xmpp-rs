@@ -10,9 +10,10 @@ use std::convert::TryFrom;
 use std::str::FromStr;
 use xmpp_parsers::{
     bookmarks2::{Autojoin, Conference},
+    iq::{Iq, IqType},
     ns,
     pubsub::event::PubSubEvent,
-    pubsub::pubsub::PubSub,
+    pubsub::PubSub,
     BareJid, Element, Jid,
 };
 
@@ -78,18 +79,12 @@ pub(crate) async fn handle_event(from: &Jid, elem: Element, agent: &mut Agent) -
     events
 }
 
-pub(crate) fn handle_iq_result(from: &Jid, elem: Element) -> impl IntoIterator<Item = Event> {
+pub(crate) fn handle_bookmarks_result(iq: Iq) -> Vec<Event> {
     let mut events = Vec::new();
-    let pubsub = PubSub::try_from(elem).unwrap();
-    trace!("PubSub: {:#?}", pubsub);
-    if let PubSub::Items(items) = pubsub {
-        match items.node.0.clone() {
-            #[cfg(feature = "avatars")]
-            ref node if node == ns::AVATAR_DATA => {
-                let new_events = avatar::handle_data_pubsub_iq(&from, &items);
-                events.extend(new_events);
-            }
-            ref node if node == ns::BOOKMARKS2 => {
+    match iq.payload {
+        IqType::Result(Some(payload)) if payload.is("pubsub", ns::PUBSUB) => {
+            let pubsub = PubSub::try_from(payload).unwrap();
+            if let PubSub::Items(items) = pubsub {
                 events.push(Event::LeaveAllRooms);
                 for item in items.items {
                     let item = item.0;
@@ -101,12 +96,12 @@ pub(crate) fn handle_iq_result(from: &Jid, elem: Element) -> impl IntoIterator<I
                                 events.push(Event::JoinRoom(jid, conference));
                             }
                         }
-                        Err(err) => panic!("Wrong payload type in bookmarks 2 item: {}", err),
+                        Err(err) => warn!("Wrong payload type in bookmarks 2 item: {}", err),
                     }
                 }
             }
-            _ => unimplemented!(),
         }
+        _ => warn!("invalid response to bookmarks request"),
     }
     events
 }

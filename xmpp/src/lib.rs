@@ -6,11 +6,17 @@
 
 #![deny(bare_trait_objects)]
 
+mod iq;
+mod pubsub;
+
+use futures::stream::FuturesUnordered;
 use futures::stream::StreamExt;
+use iq::{IqFuture, IqHandler};
 use rand::Rng;
 use std::cell::RefCell;
 use std::convert::TryFrom;
 use std::rc::Rc;
+use tokio::task::JoinHandle;
 use tokio_xmpp::{AsyncClient as TokioXmppClient, Event as TokioXmppEvent};
 use xmpp_parsers::{
     bookmarks2::Conference,
@@ -30,10 +36,9 @@ use xmpp_parsers::{
     stanza_error::{DefinedCondition, ErrorType, StanzaError},
     BareJid, FullJid, Jid,
 };
+
 #[macro_use]
 extern crate log;
-
-mod pubsub;
 
 pub type Error = tokio_xmpp::Error;
 
@@ -176,6 +181,8 @@ impl ClientBuilder<'_> {
             lang: Rc::new(self.lang),
             disco,
             node,
+            iq_handler: Default::default(),
+            tasks: Default::default(),
         };
 
         Ok(agent)
@@ -188,6 +195,8 @@ pub struct Agent {
     lang: Rc<Vec<String>>,
     disco: DiscoInfoResult,
     node: String,
+    iq_handler: IqHandler,
+    tasks: FuturesUnordered<JoinHandle<Vec<Event>>>,
 }
 
 fn make_id() -> String {
@@ -242,12 +251,7 @@ impl Agent {
         presence
     }
 
-    async fn handle_iq(&mut self, iq: Iq) -> Vec<Event> {
-        let mut events = vec![];
-        let from = iq
-            .from
-            .clone()
-            .unwrap_or_else(|| self.client.bound_jid().unwrap().clone());
+    async fn handle_iq(&mut self, iq: Iq) {
         if let IqType::Get(payload) = iq.payload {
             if payload.is("query", ns::DISCO_INFO) {
                 let query = DiscoInfoQuery::try_from(payload);
@@ -286,18 +290,10 @@ impl Agent {
                     .into();
                 let _ = self.client.send_stanza(iq).await;
             }
-        } else if let IqType::Result(Some(payload)) = iq.payload {
-            // TODO: move private iqs like this one somewhere else, for
-            // security reasons.
-            if payload.is("query", ns::ROSTER) && iq.from.is_none() {
-                let roster = Roster::try_from(payload).unwrap();
-                for item in roster.items.into_iter() {
-                    events.push(Event::ContactAdded(item));
-                }
-            } else if payload.is("pubsub", ns::PUBSUB) {
-                let new_events = pubsub::handle_iq_result(&from, payload);
-                events.extend(new_events);
-            }
+        } else if let IqType::Result(_) = iq.payload {
+            self.iq_handler.received_result(iq);
+        } else if let IqType::Error(_) = iq.payload {
+            self.iq_handler.received_result(iq);
         } else if let IqType::Set(_) = iq.payload {
             // We MUST answer unhandled set iqs with a service-unavailable error.
             let error = StanzaError::new(
@@ -311,8 +307,6 @@ impl Agent {
                 .into();
             let _ = self.client.send_stanza(iq).await;
         }
-
-        events
     }
 
     async fn handle_message(&mut self, message: Message) -> Vec<Event> {
@@ -369,58 +363,85 @@ impl Agent {
         events
     }
 
-    pub async fn wait_for_events(&mut self) -> Option<Vec<Event>> {
-        if let Some(event) = self.client.next().await {
-            let mut events = Vec::new();
+    pub async fn iq_request(&mut self, iq: Iq) -> IqFuture {
+        let fut = self.iq_handler.request(iq.id.clone());
+        let _ = self.client.send_stanza(iq.into()).await;
+        fut
+    }
 
-            match event {
-                TokioXmppEvent::Online { resumed: false, .. } => {
-                    let presence = Self::make_initial_presence(&self.disco, &self.node).into();
-                    let _ = self.client.send_stanza(presence).await;
-                    events.push(Event::Online);
-                    // TODO: only send this when the ContactList feature is enabled.
-                    let iq = Iq::from_get(
-                        make_id(),
-                        Roster {
-                            ver: None,
-                            items: vec![],
-                        },
-                    )
-                    .into();
-                    let _ = self.client.send_stanza(iq).await;
-                    // TODO: only send this when the JoinRooms feature is enabled.
-                    let iq =
-                        Iq::from_get(make_id(), PubSub::Items(Items::new(ns::BOOKMARKS2))).into();
-                    let _ = self.client.send_stanza(iq).await;
-                }
-                TokioXmppEvent::Online { resumed: true, .. } => {}
-                TokioXmppEvent::Disconnected(_) => {
-                    events.push(Event::Disconnected);
-                }
-                TokioXmppEvent::Stanza(elem) => {
-                    if elem.is("iq", "jabber:client") {
-                        let iq = Iq::try_from(elem).unwrap();
-                        let new_events = self.handle_iq(iq).await;
-                        events.extend(new_events);
-                    } else if elem.is("message", "jabber:client") {
-                        let message = Message::try_from(elem).unwrap();
-                        let new_events = self.handle_message(message).await;
-                        events.extend(new_events);
-                    } else if elem.is("presence", "jabber:client") {
-                        let presence = Presence::try_from(elem).unwrap();
-                        let new_events = self.handle_presence(presence).await;
-                        events.extend(new_events);
-                    } else if elem.is("error", "http://etherx.jabber.org/streams") {
-                        println!("Received a fatal stream error: {}", String::from(&elem));
-                    } else {
-                        panic!("Unknown stanza: {}", String::from(&elem));
+    pub async fn wait_for_events(&mut self) -> Option<Vec<Event>> {
+        tokio::select! {
+            next_res = self.tasks.next(), if !self.tasks.is_empty() => {
+                Some(next_res.unwrap().unwrap())
+            }
+            next_res = self.client.next() => {
+                let event = match next_res {
+                    None => return None,
+                    Some(event) => event,
+                };
+
+                let mut events = Vec::new();
+                match event {
+                    TokioXmppEvent::Online { resumed: false, .. } => {
+                        let presence = Self::make_initial_presence(&self.disco, &self.node).into();
+                        let _ = self.client.send_stanza(presence).await;
+                        events.push(Event::Online);
+                        // TODO: only send this when the ContactList feature is enabled.
+                        {
+                            let req = Iq::from_get(make_id(), Roster { ver: None, items: vec![] });
+                            let resp_fut = self.iq_request(req).await;
+                            self.tasks.push(tokio::task::spawn(async {
+                                let mut events = Vec::new();
+                                let iq = resp_fut.await;
+                                match iq.payload {
+                                    IqType::Result(Some(payload)) if payload.is("query", ns::ROSTER) && iq.from.is_none() => {
+                                        let roster = Roster::try_from(payload).unwrap();
+                                        for item in roster.items.into_iter() {
+                                            events.push(Event::ContactAdded(item));
+                                        }
+                                    },
+                                    _ => warn!("invalid response to roster request")
+                                }
+                                events
+                            }));
+                        }
+
+                        // TODO: only send this when the JoinRooms feature is enabled.
+                        {
+                            let req = Iq::from_get(make_id(), PubSub::Items(Items::new(ns::BOOKMARKS2)));
+                            let resp_fut = self.iq_request(req).await;
+                            self.tasks.push(tokio::task::spawn(async {
+                                let iq = resp_fut.await;
+                                pubsub::handle_bookmarks_result(iq)
+                            }));
+                        }
+                    }
+                    TokioXmppEvent::Online { resumed: true, .. } => {}
+                    TokioXmppEvent::Disconnected(_) => {
+                        events.push(Event::Disconnected);
+                    }
+                    TokioXmppEvent::Stanza(elem) => {
+                        if elem.is("iq", "jabber:client") {
+                            let iq = Iq::try_from(elem).unwrap();
+                            self.handle_iq(iq).await;
+                        } else if elem.is("message", "jabber:client") {
+                            let message = Message::try_from(elem).unwrap();
+                            let new_events = self.handle_message(message).await;
+                            events.extend(new_events);
+                        } else if elem.is("presence", "jabber:client") {
+                            let presence = Presence::try_from(elem).unwrap();
+                            let new_events = self.handle_presence(presence).await;
+                            events.extend(new_events);
+                        } else if elem.is("error", "http://etherx.jabber.org/streams") {
+                            println!("Received a fatal stream error: {}", String::from(&elem));
+                        } else {
+                            panic!("Unknown stanza: {}", String::from(&elem));
+                        }
                     }
                 }
-            }
 
-            Some(events)
-        } else {
-            None
+                Some(events)
+            }
         }
     }
 }
