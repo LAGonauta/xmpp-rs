@@ -49,6 +49,28 @@ pub(crate) async fn handle_event(from: &Jid, elem: Element, agent: &mut Agent) -
                         Err(err) => println!("not bookmark: {}", err),
                     }
                 }
+                #[cfg(feature = "omemo")]
+                ref node if node == ns::LEGACY_OMEMO_DEVICELIST => {
+                    for resp in agent
+                        .omemo
+                        .process_devicelist(&from, items.into_iter().map(|x| x.0).collect())
+                        .await
+                        .unwrap()
+                    {
+                        agent.client.send_stanza(resp).await.unwrap();
+                    }
+                }
+                #[cfg(feature = "omemo")]
+                ref node if node.starts_with(ns::LEGACY_OMEMO_BUNDLES) => {
+                    for resp in agent
+                        .omemo
+                        .process_bundle(&from, node, items.into_iter().map(|x| x.0).collect())
+                        .await
+                        .unwrap()
+                    {
+                        agent.client.send_stanza(resp).await.unwrap();
+                    }
+                }
                 ref node => unimplemented!("node {}", node),
             }
         }
@@ -73,12 +95,17 @@ pub(crate) async fn handle_event(from: &Jid, elem: Element, agent: &mut Agent) -
                 ref node => unimplemented!("node {}", node),
             }
         }
-        _ => unimplemented!(),
+        Ok(_) => unimplemented!(),
+        Err(e) => warn!("error processing pubsub event {:?}", e),
     }
     events
 }
 
-pub(crate) fn handle_iq_result(from: &Jid, elem: Element) -> impl IntoIterator<Item = Event> {
+pub(crate) async fn handle_iq_result(
+    from: &Jid,
+    elem: Element,
+    agent: &mut Agent,
+) -> impl IntoIterator<Item = Event> {
     let mut events = Vec::new();
     let pubsub = PubSub::try_from(elem).unwrap();
     trace!("PubSub: {:#?}", pubsub);
@@ -103,6 +130,28 @@ pub(crate) fn handle_iq_result(from: &Jid, elem: Element) -> impl IntoIterator<I
                         }
                         Err(err) => panic!("Wrong payload type in bookmarks 2 item: {}", err),
                     }
+                }
+            }
+            #[cfg(feature = "omemo")]
+            ref node if node.starts_with(ns::LEGACY_OMEMO_BUNDLES) => {
+                for resp in agent
+                    .omemo
+                    .process_bundle(&from, node, items.items.into_iter().map(|x| x.0).collect())
+                    .await
+                    .unwrap()
+                {
+                    agent.client.send_stanza(resp).await.unwrap();
+                }
+            }
+            #[cfg(feature = "omemo")]
+            ref node if node == ns::LEGACY_OMEMO_DEVICELIST => {
+                for resp in agent
+                    .omemo
+                    .process_devicelist(&from, items.items.into_iter().map(|x| x.0).collect())
+                    .await
+                    .unwrap()
+                {
+                    agent.client.send_stanza(resp).await.unwrap();
                 }
             }
             _ => unimplemented!(),

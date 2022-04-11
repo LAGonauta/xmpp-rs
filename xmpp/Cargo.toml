@@ -14,17 +14,21 @@ license = "MPL-2.0"
 edition = "2018"
 
 [dependencies]
-tokio-xmpp = "3.0.0"
+tokio-xmpp = { version = "3.0.0", default-features = false }
 xmpp-parsers = "0.19"
 futures = "0.3"
 tokio = "1"
 log = "0.4"
+xmpp-omemo = { version = "0.1", optional = true }
 
 [dev-dependencies]
 env_logger = "0.8"
+anyhow = "1.0"
 
 [features]
-default = ["avatars"]
+default = ["avatars", "tls-native", "omemo"]
 avatars = []
 serde = ["tokio-xmpp/serde", "xmpp-parsers/serde"]
 tls-rust = ["tokio-xmpp/tls-rust"]
+tls-native = ["tokio-xmpp/tls-native"]
+omemo = ["xmpp-omemo"]

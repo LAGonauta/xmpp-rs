@@ -5,6 +5,7 @@ members = [  # alphabetically sorted
   "parsers",
   "tokio-xmpp",
   "xmpp",
+  "omemo"
 ]
 
 [patch.crates-io]
@@ -13,3 +14,4 @@ minidom = { path = "minidom" }
 tokio-xmpp = { path = "tokio-xmpp" }
 xmpp-parsers = { path = "parsers" }
 xmpp = { path = "xmpp" }
+xmpp-omemo = { path = "omemo" }
