@@ -5,13 +5,13 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use super::Agent;
-use crate::Event;
+use crate::{make_id, Event};
 use std::convert::TryFrom;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use xmpp_parsers::{
     avatar::{Data, Metadata},
-    iq::Iq,
+    iq::{Iq, IqType},
     ns,
     pubsub::{
         event::Item,
@@ -42,7 +42,24 @@ pub(crate) async fn handle_metadata_pubsub_event(
                     events.push(Event::AvatarRetrieved(from.clone(), filename));
                 } else {
                     let iq = download_avatar(from);
-                    let _ = agent.client.send_stanza(iq.into()).await;
+                    let resp_fut = agent.iq_request(iq).await;
+                    let bound_jid = agent.client.bound_jid().unwrap().clone();
+                    agent.tasks.push(tokio::task::spawn(async {
+                        let mut events = Vec::new();
+                        let iq = resp_fut.await;
+                        match iq.payload {
+                            IqType::Result(Some(payload)) if payload.is("pubsub", ns::PUBSUB) => {
+                                let pubsub = PubSub::try_from(payload).unwrap();
+                                let from = iq.from.clone().unwrap_or(bound_jid);
+                                if let PubSub::Items(items) = pubsub {
+                                    let new_events = handle_data_pubsub_iq(&from, &items);
+                                    events.extend(new_events);
+                                }
+                            }
+                            _ => warn!("invalid response to avatar request"),
+                        }
+                        events
+                    }));
                 }
             }
         }
@@ -52,7 +69,7 @@ pub(crate) async fn handle_metadata_pubsub_event(
 
 fn download_avatar(from: &Jid) -> Iq {
     Iq::from_get(
-        "coucou",
+        make_id(),
         PubSub::Items(Items {
             max_items: None,
             node: NodeName(String::from(ns::AVATAR_DATA)),
