@@ -289,11 +289,11 @@ macro_rules! generate_attribute_enum {
 }
 
 macro_rules! check_self {
-    ($elem:ident, $name:tt, $ns:ident) => {
+    ($elem:ident, $name:tt, $ns:expr) => {
         check_self!($elem, $name, $ns, $name);
     };
-    ($elem:ident, $name:tt, $ns:ident, $pretty_name:tt) => {
-        if !$elem.is($name, crate::ns::$ns) {
+    ($elem:ident, $name:tt, $ns:expr, $pretty_name:tt) => {
+        if !$elem.is($name, $ns) {
             return Err(crate::util::error::Error::ParseError(concat!(
                 "This is not a ",
                 $pretty_name,
@@ -365,7 +365,7 @@ macro_rules! generate_empty_element {
             type Error = crate::util::error::Error;
 
             fn try_from(elem: crate::Element) -> Result<$elem, crate::util::error::Error> {
-                check_self!(elem, $name, $ns);
+                check_self!(elem, $name, crate::ns::$ns);
                 check_no_children!(elem, $name);
                 check_no_attributes!(elem, $name);
                 Ok($elem)
@@ -419,7 +419,7 @@ macro_rules! generate_elem_id {
         impl ::std::convert::TryFrom<crate::Element> for $elem {
             type Error = crate::util::error::Error;
             fn try_from(elem: crate::Element) -> Result<$elem, crate::util::error::Error> {
-                check_self!(elem, $name, $ns);
+                check_self!(elem, $name, crate::ns::$ns);
                 check_no_children!(elem, $name);
                 check_no_attributes!(elem, $name);
                 // TODO: add a way to parse that differently when needed.
@@ -644,7 +644,7 @@ macro_rules! generate_element {
             type Error = crate::util::error::Error;
 
             fn try_from(elem: crate::Element) -> Result<$elem, crate::util::error::Error> {
-                check_self!(elem, $name, $ns);
+                check_self!(elem, $name, crate::ns::$ns);
                 check_no_unknown_attributes!(elem, $name, [$($attr_name),*]);
                 $(
                     start_parse_elem!($child_ident: $coucou);
@@ -705,7 +705,7 @@ macro_rules! impl_pubsub_item {
             type Error = Error;
 
             fn try_from(elem: crate::Element) -> Result<$item, Error> {
-                check_self!(elem, "item", $ns);
+                check_self!(elem, "item", crate::ns::$ns);
                 check_no_unknown_attributes!(elem, "item", ["id", "publisher"]);
                 let mut payloads = elem.children().cloned().collect::<Vec<_>>();
                 let payload = payloads.pop();

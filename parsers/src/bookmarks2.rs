@@ -45,7 +45,7 @@ impl TryFrom<Element> for Conference {
     type Error = Error;
 
     fn try_from(root: Element) -> Result<Conference, Error> {
-        check_self!(root, "conference", BOOKMARKS2, "Conference");
+        check_self!(root, "conference", crate::ns::BOOKMARKS2, "Conference");
         check_no_unknown_attributes!(root, "Conference", ["autojoin", "name"]);
 
         let mut conference = Conference {

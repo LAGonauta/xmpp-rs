@@ -92,7 +92,7 @@ impl TryFrom<Element> for Actor {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<Actor, Error> {
-        check_self!(elem, "actor", MUC_USER);
+        check_self!(elem, "actor", crate::ns::MUC_USER);
         check_no_unknown_attributes!(elem, "actor", ["jid", "nick"]);
         check_no_children!(elem, "actor");
         let jid: Option<FullJid> = get_attr!(elem, "jid", Option);

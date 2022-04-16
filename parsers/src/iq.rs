@@ -5,8 +5,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-use crate::ns;
 use crate::stanza_error::StanzaError;
+use crate::stanza::Stanza;
 use crate::util::error::Error;
 use crate::Element;
 use jid::Jid;
@@ -139,11 +139,11 @@ impl Iq {
     }
 }
 
-impl TryFrom<Element> for Iq {
+impl TryFrom<(Element, &str)> for Iq {
     type Error = Error;
 
-    fn try_from(root: Element) -> Result<Iq, Error> {
-        check_self!(root, "iq", DEFAULT_NS);
+    fn try_from((root, namespace): (Element, &str)) -> Result<Iq, Error> {
+        check_self!(root, "iq", namespace);
         let from = get_attr!(root, "from", Option);
         let to = get_attr!(root, "to", Option);
         let id = get_attr!(root, "id", Required);
@@ -156,11 +156,11 @@ impl TryFrom<Element> for Iq {
                 return Err(Error::ParseError("Wrong number of children in iq element."));
             }
             if type_ == "error" {
-                if elem.is("error", ns::DEFAULT_NS) {
+                if elem.is("error", namespace) {
                     if error_payload.is_some() {
                         return Err(Error::ParseError("Wrong number of children in iq element."));
                     }
-                    error_payload = Some(StanzaError::try_from(elem.clone())?);
+                    error_payload = Some(StanzaError::try_from((elem.clone(), namespace))?);
                 } else if root.children().count() != 2 {
                     return Err(Error::ParseError("Wrong number of children in iq element."));
                 }
@@ -206,17 +206,17 @@ impl TryFrom<Element> for Iq {
     }
 }
 
-impl From<Iq> for Element {
-    fn from(iq: Iq) -> Element {
-        let mut stanza = Element::builder("iq", ns::DEFAULT_NS)
-            .attr("from", iq.from)
-            .attr("to", iq.to)
-            .attr("id", iq.id)
-            .attr("type", &iq.payload)
+impl Stanza for Iq {
+    fn into_element(self, namespace: &str) -> Element {
+        let mut stanza = Element::builder("iq", namespace)
+            .attr("from", self.from)
+            .attr("to", self.to)
+            .attr("id", self.id)
+            .attr("type", &self.payload)
             .build();
-        let elem = match iq.payload {
+        let elem = match self.payload {
             IqType::Get(elem) | IqType::Set(elem) | IqType::Result(Some(elem)) => elem,
-            IqType::Error(error) => error.into(),
+            IqType::Error(error) => error.into_element(namespace),
             IqType::Result(None) => return stanza,
         };
         stanza.append_child(elem);
@@ -227,6 +227,7 @@ impl From<Iq> for Element {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ns;
     use crate::disco::DiscoInfoQuery;
     use crate::stanza_error::{DefinedCondition, ErrorType};
 
@@ -246,24 +247,16 @@ mod tests {
 
     #[test]
     fn test_require_type() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<iq xmlns='jabber:client'/>".parse().unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<iq xmlns='jabber:component:accept'/>".parse().unwrap();
-        let error = Iq::try_from(elem).unwrap_err();
+        let error = Iq::try_from((elem, ns::JABBER_CLIENT)).unwrap_err();
         let message = match error {
             Error::ParseError(string) => string,
             _ => panic!(),
         };
         assert_eq!(message, "Required attribute 'id' missing.");
 
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<iq xmlns='jabber:client' id='coucou'/>".parse().unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<iq xmlns='jabber:component:accept' id='coucou'/>"
-            .parse()
-            .unwrap();
-        let error = Iq::try_from(elem).unwrap_err();
+        let error = Iq::try_from((elem, ns::JABBER_CLIENT)).unwrap_err();
         let message = match error {
             Error::ParseError(string) => string,
             _ => panic!(),
@@ -273,19 +266,12 @@ mod tests {
 
     #[test]
     fn test_get() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<iq xmlns='jabber:client' type='get' id='foo'>
             <foo xmlns='bar'/>
         </iq>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<iq xmlns='jabber:component:accept' type='get' id='foo'>
-            <foo xmlns='bar'/>
-        </iq>"
-            .parse()
-            .unwrap();
-        let iq = Iq::try_from(elem).unwrap();
+        let iq = Iq::try_from((elem, ns::JABBER_CLIENT)).unwrap();
         let query: Element = "<foo xmlns='bar'/>".parse().unwrap();
         assert_eq!(iq.from, None);
         assert_eq!(iq.to, None);
@@ -298,19 +284,12 @@ mod tests {
 
     #[test]
     fn test_set() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<iq xmlns='jabber:client' type='set' id='vcard'>
             <vCard xmlns='vcard-temp'/>
         </iq>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<iq xmlns='jabber:component:accept' type='set' id='vcard'>
-            <vCard xmlns='vcard-temp'/>
-        </iq>"
-            .parse()
-            .unwrap();
-        let iq = Iq::try_from(elem).unwrap();
+        let iq = Iq::try_from((elem, ns::JABBER_CLIENT)).unwrap();
         let vcard: Element = "<vCard xmlns='vcard-temp'/>".parse().unwrap();
         assert_eq!(iq.from, None);
         assert_eq!(iq.to, None);
@@ -323,15 +302,10 @@ mod tests {
 
     #[test]
     fn test_result_empty() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<iq xmlns='jabber:client' type='result' id='res'/>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<iq xmlns='jabber:component:accept' type='result' id='res'/>"
-            .parse()
-            .unwrap();
-        let iq = Iq::try_from(elem).unwrap();
+        let iq = Iq::try_from((elem, ns::JABBER_CLIENT)).unwrap();
         assert_eq!(iq.from, None);
         assert_eq!(iq.to, None);
         assert_eq!(&iq.id, "res");
@@ -343,19 +317,12 @@ mod tests {
 
     #[test]
     fn test_result() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<iq xmlns='jabber:client' type='result' id='res'>
             <query xmlns='http://jabber.org/protocol/disco#items'/>
         </iq>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<iq xmlns='jabber:component:accept' type='result' id='res'>
-            <query xmlns='http://jabber.org/protocol/disco#items'/>
-        </iq>"
-            .parse()
-            .unwrap();
-        let iq = Iq::try_from(elem).unwrap();
+        let iq = Iq::try_from((elem, ns::JABBER_CLIENT)).unwrap();
         let query: Element = "<query xmlns='http://jabber.org/protocol/disco#items'/>"
             .parse()
             .unwrap();
@@ -370,7 +337,6 @@ mod tests {
 
     #[test]
     fn test_error() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<iq xmlns='jabber:client' type='error' id='err1'>
             <ping xmlns='urn:xmpp:ping'/>
             <error type='cancel'>
@@ -379,16 +345,7 @@ mod tests {
         </iq>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<iq xmlns='jabber:component:accept' type='error' id='err1'>
-            <ping xmlns='urn:xmpp:ping'/>
-            <error type='cancel'>
-                <service-unavailable xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'/>
-            </error>
-        </iq>"
-            .parse()
-            .unwrap();
-        let iq = Iq::try_from(elem).unwrap();
+        let iq = Iq::try_from((elem, ns::JABBER_CLIENT)).unwrap();
         assert_eq!(iq.from, None);
         assert_eq!(iq.to, None);
         assert_eq!(iq.id, "err1");
@@ -409,15 +366,10 @@ mod tests {
 
     #[test]
     fn test_children_invalid() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<iq xmlns='jabber:client' type='error' id='error'/>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<iq xmlns='jabber:component:accept' type='error' id='error'/>"
-            .parse()
-            .unwrap();
-        let error = Iq::try_from(elem).unwrap_err();
+        let error = Iq::try_from((elem, ns::JABBER_CLIENT)).unwrap_err();
         let message = match error {
             Error::ParseError(string) => string,
             _ => panic!(),
@@ -427,12 +379,7 @@ mod tests {
 
     #[test]
     fn test_serialise() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<iq xmlns='jabber:client' type='result' id='res'/>"
-            .parse()
-            .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<iq xmlns='jabber:component:accept' type='result' id='res'/>"
             .parse()
             .unwrap();
         let iq2 = Iq {
@@ -441,17 +388,14 @@ mod tests {
             id: String::from("res"),
             payload: IqType::Result(None),
         };
-        let elem2 = iq2.into();
+        let elem2 = iq2.into_element(ns::JABBER_CLIENT);
         assert_eq!(elem, elem2);
     }
 
     #[test]
     fn test_disco() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<iq xmlns='jabber:client' type='get' id='disco'><query xmlns='http://jabber.org/protocol/disco#info'/></iq>".parse().unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<iq xmlns='jabber:component:accept' type='get' id='disco'><query xmlns='http://jabber.org/protocol/disco#info'/></iq>".parse().unwrap();
-        let iq = Iq::try_from(elem).unwrap();
+        let iq = Iq::try_from((elem, ns::JABBER_CLIENT)).unwrap();
         let disco_info = match iq.payload {
             IqType::Get(payload) => DiscoInfoQuery::try_from(payload).unwrap(),
             _ => panic!(),

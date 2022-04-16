@@ -127,7 +127,7 @@ impl TryFrom<Element> for Field {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<Field, Error> {
-        check_self!(elem, "field", DATA_FORMS);
+        check_self!(elem, "field", crate::ns::DATA_FORMS);
         check_no_unknown_attributes!(elem, "field", ["label", "type", "var"]);
         let mut field = Field {
             var: get_attr!(elem, "var", Required),
@@ -248,7 +248,7 @@ impl TryFrom<Element> for DataForm {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<DataForm, Error> {
-        check_self!(elem, "x", DATA_FORMS);
+        check_self!(elem, "x", crate::ns::DATA_FORMS);
         check_no_unknown_attributes!(elem, "x", ["type"]);
         let type_ = get_attr!(elem, "type", Required);
         let mut form = DataForm {

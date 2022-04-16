@@ -4,9 +4,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-use crate::ns;
 use crate::util::error::Error;
 use crate::Element;
+use crate::stanza::Stanza;
 use jid::Jid;
 use std::collections::BTreeMap;
 use std::convert::TryFrom;
@@ -37,28 +37,19 @@ generate_attribute!(
 
 type Lang = String;
 
-generate_elem_id!(
-    /// Represents one `<body/>` element, that is the free form text content of
-    /// a message.
-    Body,
-    "body",
-    DEFAULT_NS
-);
+/// Represents one `<body/>` element, that is the free form text content of a
+/// message.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Body(pub String);
 
-generate_elem_id!(
-    /// Defines the subject of a room, or of an email-like normal message.
-    Subject,
-    "subject",
-    DEFAULT_NS
-);
+/// Defines the subject of a room, or of an email-like normal message.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Subject(pub String);
 
-generate_elem_id!(
-    /// A thread identifier, so that other people can specify to which message
-    /// they are replying.
-    Thread,
-    "thread",
-    DEFAULT_NS
-);
+/// A thread identifier, so that other people can specify to which message they
+/// are replying.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Thread(pub String);
 
 /// The main structure representing the `<message/>` stanza.
 #[derive(Debug, Clone, PartialEq)]
@@ -149,11 +140,11 @@ impl Message {
     }
 }
 
-impl TryFrom<Element> for Message {
+impl TryFrom<(Element, &str)> for Message {
     type Error = Error;
 
-    fn try_from(root: Element) -> Result<Message, Error> {
-        check_self!(root, "message", DEFAULT_NS);
+    fn try_from((root, namespace): (Element, &str)) -> Result<Message, Error> {
+        check_self!(root, "message", namespace);
         let from = get_attr!(root, "from", Option);
         let to = get_attr!(root, "to", Option);
         let id = get_attr!(root, "id", Option);
@@ -163,7 +154,7 @@ impl TryFrom<Element> for Message {
         let mut thread = None;
         let mut payloads = vec![];
         for elem in root.children() {
-            if elem.is("body", ns::DEFAULT_NS) {
+            if elem.is("body", namespace) {
                 check_no_children!(elem, "body");
                 let lang = get_attr!(elem, "xml:lang", Default);
                 let body = Body(elem.text());
@@ -172,7 +163,7 @@ impl TryFrom<Element> for Message {
                         "Body element present twice for the same xml:lang.",
                     ));
                 }
-            } else if elem.is("subject", ns::DEFAULT_NS) {
+            } else if elem.is("subject", namespace) {
                 check_no_children!(elem, "subject");
                 let lang = get_attr!(elem, "xml:lang", Default);
                 let subject = Subject(elem.text());
@@ -181,7 +172,7 @@ impl TryFrom<Element> for Message {
                         "Subject element present twice for the same xml:lang.",
                     ));
                 }
-            } else if elem.is("thread", ns::DEFAULT_NS) {
+            } else if elem.is("thread", namespace) {
                 if thread.is_some() {
                     return Err(Error::ParseError("Thread element present twice."));
                 }
@@ -204,15 +195,17 @@ impl TryFrom<Element> for Message {
     }
 }
 
-impl From<Message> for Element {
-    fn from(message: Message) -> Element {
-        Element::builder("message", ns::DEFAULT_NS)
-            .attr("from", message.from)
-            .attr("to", message.to)
-            .attr("id", message.id)
-            .attr("type", message.type_)
-            .append_all(message.subjects.into_iter().map(|(lang, subject)| {
-                let mut subject = Element::from(subject);
+impl Stanza for Message {
+    fn into_element(self, namespace: &str) -> Element {
+        Element::builder("message", namespace)
+            .attr("from", self.from)
+            .attr("to", self.to)
+            .attr("id", self.id)
+            .attr("type", self.type_)
+            .append_all(self.subjects.into_iter().map(|(lang, subject)| {
+                let mut subject = Element::builder("subject", namespace)
+                    .append(subject.0)
+                    .build();
                 subject.set_attr(
                     "xml:lang",
                     match lang.as_ref() {
@@ -222,8 +215,10 @@ impl From<Message> for Element {
                 );
                 subject
             }))
-            .append_all(message.bodies.into_iter().map(|(lang, body)| {
-                let mut body = Element::from(body);
+            .append_all(self.bodies.into_iter().map(|(lang, body)| {
+                let mut body = Element::builder("body", namespace)
+                    .append(body.0)
+                    .build();
                 body.set_attr(
                     "xml:lang",
                     match lang.as_ref() {
@@ -233,7 +228,7 @@ impl From<Message> for Element {
                 );
                 body
             }))
-            .append_all(message.payloads.into_iter())
+            .append_all(self.payloads.into_iter())
             .build()
     }
 }
@@ -241,6 +236,7 @@ impl From<Message> for Element {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ns;
     use jid::BareJid;
     use std::str::FromStr;
 
@@ -266,13 +262,8 @@ mod tests {
 
     #[test]
     fn test_simple() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<message xmlns='jabber:client'/>".parse().unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<message xmlns='jabber:component:accept'/>"
-            .parse()
-            .unwrap();
-        let message = Message::try_from(elem).unwrap();
+        let message = Message::try_from((elem, ns::JABBER_CLIENT)).unwrap();
         assert_eq!(message.from, None);
         assert_eq!(message.to, None);
         assert_eq!(message.id, None);
@@ -282,109 +273,92 @@ mod tests {
 
     #[test]
     fn test_serialise() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<message xmlns='jabber:client'/>".parse().unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<message xmlns='jabber:component:accept'/>"
-            .parse()
-            .unwrap();
         let mut message = Message::new(None);
         message.type_ = MessageType::Normal;
-        let elem2 = message.into();
+        let elem2 = message.into_element(ns::JABBER_CLIENT);
         assert_eq!(elem, elem2);
     }
 
     #[test]
     fn test_body() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<message xmlns='jabber:client' to='coucou@example.org' type='chat'><body>Hello world!</body></message>".parse().unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<message xmlns='jabber:component:accept' to='coucou@example.org' type='chat'><body>Hello world!</body></message>".parse().unwrap();
         let elem1 = elem.clone();
-        let message = Message::try_from(elem).unwrap();
-        assert_eq!(message.bodies[""], Body::from_str("Hello world!").unwrap());
+        let message = Message::try_from((elem, ns::JABBER_CLIENT)).unwrap();
+        assert_eq!(message.bodies[""], Body ("Hello world!".to_string()));
 
         {
             let (lang, body) = message.get_best_body(vec!["en"]).unwrap();
             assert_eq!(lang, "");
-            assert_eq!(body, &Body::from_str("Hello world!").unwrap());
+            assert_eq!(body, &Body ("Hello world!".to_string()));
         }
 
-        let elem2 = message.into();
+        let elem2 = message.into_element(ns::JABBER_CLIENT);
         assert_eq!(elem1, elem2);
     }
 
     #[test]
     fn test_serialise_body() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<message xmlns='jabber:client' to='coucou@example.org' type='chat'><body>Hello world!</body></message>".parse().unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<message xmlns='jabber:component:accept' to='coucou@example.org' type='chat'><body>Hello world!</body></message>".parse().unwrap();
         let mut message = Message::new(Jid::Bare(BareJid::new("coucou", "example.org")));
         message
             .bodies
-            .insert(String::from(""), Body::from_str("Hello world!").unwrap());
-        let elem2 = message.into();
+            .insert(String::from(""), Body ("Hello world!".to_string()));
+        let elem2 = message.into_element(ns::JABBER_CLIENT);
         assert_eq!(elem, elem2);
     }
 
     #[test]
     fn test_subject() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<message xmlns='jabber:client' to='coucou@example.org' type='chat'><subject>Hello world!</subject></message>".parse().unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<message xmlns='jabber:component:accept' to='coucou@example.org' type='chat'><subject>Hello world!</subject></message>".parse().unwrap();
         let elem1 = elem.clone();
-        let message = Message::try_from(elem).unwrap();
+        let message = Message::try_from((elem, ns::JABBER_CLIENT)).unwrap();
         assert_eq!(
             message.subjects[""],
-            Subject::from_str("Hello world!").unwrap()
+            Subject ("Hello world!".to_string())
         );
 
         {
             let (lang, subject) = message.get_best_subject(vec!["en"]).unwrap();
             assert_eq!(lang, "");
-            assert_eq!(subject, &Subject::from_str("Hello world!").unwrap());
+            assert_eq!(subject, &Subject ("Hello world!".to_string()));
         }
 
-        let elem2 = message.into();
+        let elem2 = message.into_element(ns::JABBER_CLIENT);
         assert_eq!(elem1, elem2);
     }
 
     #[test]
     fn get_best_body() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<message xmlns='jabber:client' to='coucou@example.org' type='chat'><body xml:lang='de'>Hallo Welt!</body><body xml:lang='fr'>Salut le monde !</body><body>Hello world!</body></message>".parse().unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<message xmlns='jabber:component:accept' to='coucou@example.org' type='chat'><body>Hello world!</body></message>".parse().unwrap();
-        let message = Message::try_from(elem).unwrap();
+        let message = Message::try_from((elem, ns::JABBER_CLIENT)).unwrap();
 
         // Tests basic feature.
         {
             let (lang, body) = message.get_best_body(vec!["fr"]).unwrap();
             assert_eq!(lang, "fr");
-            assert_eq!(body, &Body::from_str("Salut le monde !").unwrap());
+            assert_eq!(body, &Body ("Salut le monde !".to_string()));
         }
 
         // Tests order.
         {
             let (lang, body) = message.get_best_body(vec!["en", "de"]).unwrap();
             assert_eq!(lang, "de");
-            assert_eq!(body, &Body::from_str("Hallo Welt!").unwrap());
+            assert_eq!(body, &Body ("Hallo Welt!".to_string()));
         }
 
         // Tests fallback.
         {
             let (lang, body) = message.get_best_body(vec![]).unwrap();
             assert_eq!(lang, "");
-            assert_eq!(body, &Body::from_str("Hello world!").unwrap());
+            assert_eq!(body, &Body ("Hello world!".to_string()));
         }
 
         // Tests fallback.
         {
             let (lang, body) = message.get_best_body(vec!["ja"]).unwrap();
             assert_eq!(lang, "");
-            assert_eq!(body, &Body::from_str("Hello world!").unwrap());
+            assert_eq!(body, &Body ("Hello world!".to_string()));
         }
 
         let message = Message::new(None);
@@ -395,13 +369,10 @@ mod tests {
 
     #[test]
     fn test_attention() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<message xmlns='jabber:client' to='coucou@example.org' type='chat'><attention xmlns='urn:xmpp:attention:0'/></message>".parse().unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<message xmlns='jabber:component:accept' to='coucou@example.org' type='chat'><attention xmlns='urn:xmpp:attention:0'/></message>".parse().unwrap();
         let elem1 = elem.clone();
-        let message = Message::try_from(elem).unwrap();
-        let elem2 = message.into();
+        let message = Message::try_from((elem, ns::JABBER_CLIENT)).unwrap();
+        let elem2 = message.into_element(ns::JABBER_CLIENT);
         assert_eq!(elem1, elem2);
     }
 }

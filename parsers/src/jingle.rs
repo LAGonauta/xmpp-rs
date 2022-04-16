@@ -490,7 +490,7 @@ impl TryFrom<Element> for ReasonElement {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<ReasonElement, Error> {
-        check_self!(elem, "reason", JINGLE);
+        check_self!(elem, "reason", crate::ns::JINGLE);
         check_no_attributes!(elem, "reason");
         let mut reason = None;
         let mut texts = BTreeMap::new();
@@ -620,7 +620,7 @@ impl TryFrom<Element> for Jingle {
     type Error = Error;
 
     fn try_from(root: Element) -> Result<Jingle, Error> {
-        check_self!(root, "jingle", JINGLE, "Jingle");
+        check_self!(root, "jingle", crate::ns::JINGLE, "Jingle");
         check_no_unknown_attributes!(root, "Jingle", ["action", "initiator", "responder", "sid"]);
 
         let mut jingle = Jingle {

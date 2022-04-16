@@ -33,6 +33,8 @@ pub mod ns;
 #[macro_use]
 mod util;
 
+pub mod stanza;
+
 /// RFC 6120: Extensible Messaging and Presence Protocol (XMPP): Core
 pub mod bind;
 /// RFC 6120: Extensible Messaging and Presence Protocol (XMPP): Core

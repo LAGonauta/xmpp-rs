@@ -7,6 +7,7 @@ use std::str::FromStr;
 use std::task::Context;
 use tokio::net::TcpStream;
 use xmpp_parsers::{ns, Element, Jid};
+use xmpp_parsers::stanza::Stanza;
 
 use super::happy_eyeballs::connect_to_host;
 use super::xmpp_codec::Packet;
@@ -52,8 +53,8 @@ impl Component {
     }
 
     /// Send stanza
-    pub async fn send_stanza(&mut self, stanza: Element) -> Result<(), Error> {
-        self.send(stanza).await
+    pub async fn send_stanza<E: Stanza>(&mut self, stanza: E) -> Result<(), Error> {
+        self.send(stanza.into_element(ns::COMPONENT)).await
     }
 
     /// End connection

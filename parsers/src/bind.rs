@@ -38,7 +38,7 @@ impl TryFrom<Element> for BindQuery {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<BindQuery, Error> {
-        check_self!(elem, "bind", BIND);
+        check_self!(elem, "bind", crate::ns::BIND);
         check_no_attributes!(elem, "bind");
 
         let mut resource = None;
@@ -97,7 +97,7 @@ impl TryFrom<Element> for BindResponse {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<BindResponse, Error> {
-        check_self!(elem, "bind", BIND);
+        check_self!(elem, "bind", crate::ns::BIND);
         check_no_attributes!(elem, "bind");
 
         let mut jid = None;

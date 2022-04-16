@@ -9,6 +9,7 @@ use crate::ns;
 use crate::presence::PresencePayload;
 use crate::util::error::Error;
 use crate::Element;
+use crate::stanza::Stanza;
 use jid::Jid;
 use std::collections::BTreeMap;
 use std::convert::TryFrom;
@@ -212,8 +213,8 @@ pub struct StanzaError {
     pub other: Option<Element>,
 }
 
-impl MessagePayload for StanzaError {}
-impl PresencePayload for StanzaError {}
+//impl MessagePayload for StanzaError {}
+//impl PresencePayload for StanzaError {}
 
 impl StanzaError {
     /// Create a new `<error/>` with the according content.
@@ -241,11 +242,11 @@ impl StanzaError {
     }
 }
 
-impl TryFrom<Element> for StanzaError {
+impl TryFrom<(Element, &str)> for StanzaError {
     type Error = Error;
 
-    fn try_from(elem: Element) -> Result<StanzaError, Error> {
-        check_self!(elem, "error", DEFAULT_NS);
+    fn try_from((elem, namespace): (Element, &str)) -> Result<StanzaError, Error> {
+        check_self!(elem, "error", namespace);
         check_no_unknown_attributes!(elem, "error", ["type", "by"]);
 
         let mut stanza_error = StanzaError {
@@ -293,18 +294,18 @@ impl TryFrom<Element> for StanzaError {
     }
 }
 
-impl From<StanzaError> for Element {
-    fn from(err: StanzaError) -> Element {
-        Element::builder("error", ns::DEFAULT_NS)
-            .attr("type", err.type_)
-            .attr("by", err.by)
-            .append(err.defined_condition)
-            .append_all(err.texts.into_iter().map(|(lang, text)| {
+impl Stanza for StanzaError {
+    fn into_element(self, namespace: &str) -> Element {
+        Element::builder("error", namespace)
+            .attr("type", self.type_)
+            .attr("by", self.by)
+            .append(self.defined_condition)
+            .append_all(self.texts.into_iter().map(|(lang, text)| {
                 Element::builder("text", ns::XMPP_STANZAS)
                     .attr("xml:lang", lang)
                     .append(text)
             }))
-            .append_all(err.other)
+            .append_all(self.other)
             .build()
     }
 }
@@ -331,11 +332,8 @@ mod tests {
 
     #[test]
     fn test_simple() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<error xmlns='jabber:client' type='cancel'><undefined-condition xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'/></error>".parse().unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<error xmlns='jabber:component:accept' type='cancel'><undefined-condition xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'/></error>".parse().unwrap();
-        let error = StanzaError::try_from(elem).unwrap();
+        let error = StanzaError::try_from((elem, ns::JABBER_CLIENT)).unwrap();
         assert_eq!(error.type_, ErrorType::Cancel);
         assert_eq!(
             error.defined_condition,
@@ -345,26 +343,18 @@ mod tests {
 
     #[test]
     fn test_invalid_type() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<error xmlns='jabber:client'/>".parse().unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<error xmlns='jabber:component:accept'/>".parse().unwrap();
-        let error = StanzaError::try_from(elem).unwrap_err();
+        let error = StanzaError::try_from((elem, ns::JABBER_CLIENT)).unwrap_err();
         let message = match error {
             Error::ParseError(string) => string,
             _ => panic!(),
         };
         assert_eq!(message, "Required attribute 'type' missing.");
 
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<error xmlns='jabber:client' type='coucou'/>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<error xmlns='jabber:component:accept' type='coucou'/>"
-            .parse()
-            .unwrap();
-        let error = StanzaError::try_from(elem).unwrap_err();
+        let error = StanzaError::try_from((elem, ns::JABBER_CLIENT)).unwrap_err();
         let message = match error {
             Error::ParseError(string) => string,
             _ => panic!(),
@@ -374,15 +364,10 @@ mod tests {
 
     #[test]
     fn test_invalid_condition() {
-        #[cfg(not(feature = "component"))]
         let elem: Element = "<error xmlns='jabber:client' type='cancel'/>"
             .parse()
             .unwrap();
-        #[cfg(feature = "component")]
-        let elem: Element = "<error xmlns='jabber:component:accept' type='cancel'/>"
-            .parse()
-            .unwrap();
-        let error = StanzaError::try_from(elem).unwrap_err();
+        let error = StanzaError::try_from((elem, ns::JABBER_CLIENT)).unwrap_err();
         let message = match error {
             Error::ParseError(string) => string,
             _ => panic!(),

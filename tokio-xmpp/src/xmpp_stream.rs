@@ -9,6 +9,7 @@ use std::task::Context;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_util::codec::Framed;
 use xmpp_parsers::{Element, Jid};
+use xmpp_parsers::stanza::Stanza;
 
 use crate::stream_features::StreamFeatures;
 use crate::stream_start;
@@ -73,7 +74,12 @@ impl<S: AsyncRead + AsyncWrite + Unpin> XMPPStream<S> {
 
 impl<S: AsyncRead + AsyncWrite + Unpin> XMPPStream<S> {
     /// Convenience method
-    pub fn send_stanza<E: Into<Element>>(&mut self, e: E) -> Send<Self, Packet> {
+    pub fn send_stanza<E: Stanza>(&mut self, e: E) -> Send<Self, Packet> {
+        self.send(Packet::Stanza(e.into_element(&self.ns)))
+    }
+
+    /// Convenience method
+    pub fn send_element<E: Into<Element>>(&mut self, e: E) -> Send<Self, Packet> {
         self.send(Packet::Stanza(e.into()))
     }
 }

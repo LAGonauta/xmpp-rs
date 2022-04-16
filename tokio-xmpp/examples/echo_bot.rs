@@ -6,7 +6,7 @@ use tokio;
 use tokio_xmpp::AsyncClient as Client;
 use xmpp_parsers::message::{Body, Message, MessageType};
 use xmpp_parsers::presence::{Presence, Show as PresenceShow, Type as PresenceType};
-use xmpp_parsers::{Element, Jid};
+use xmpp_parsers::{Jid, ns};
 
 #[tokio::main]
 async fn main() {
@@ -41,7 +41,7 @@ async fn main() {
                 client.send_stanza(presence).await.unwrap();
             } else if let Some(message) = event
                 .into_stanza()
-                .and_then(|stanza| Message::try_from(stanza).ok())
+                .and_then(|stanza| Message::try_from((stanza, ns::JABBER_CLIENT)).ok())
             {
                 match (message.from, message.bodies.get("")) {
                     (Some(ref from), Some(ref body)) if body.0 == "die" => {
@@ -67,18 +67,18 @@ async fn main() {
 }
 
 // Construct a <presence/>
-fn make_presence() -> Element {
+fn make_presence() -> Presence {
     let mut presence = Presence::new(PresenceType::None);
     presence.show = Some(PresenceShow::Chat);
     presence
         .statuses
         .insert(String::from("en"), String::from("Echoing messages."));
-    presence.into()
+    presence
 }
 
 // Construct a chat <message/>
-fn make_reply(to: Jid, body: &str) -> Element {
+fn make_reply(to: Jid, body: &str) -> Message {
     let mut message = Message::new(Some(to));
     message.bodies.insert(String::new(), Body(body.to_owned()));
-    message.into()
+    message
 }

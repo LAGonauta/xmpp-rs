@@ -8,7 +8,8 @@ use xmpp_parsers::{
     iq::{Iq, IqType},
     ns,
     server_info::ServerInfo,
-    Element, Jid,
+    Jid,
+    stanza::Stanza,
 };
 
 #[tokio::main]
@@ -38,11 +39,11 @@ async fn main() {
                 let target_jid: Jid = target.clone().parse().unwrap();
                 let iq = make_disco_iq(target_jid);
                 println!("Sending disco#info request to {}", target.clone());
-                println!(">> {}", String::from(&iq));
+                println!(">> {}", String::from(&iq.clone().into_element(ns::JABBER_CLIENT)));
                 client.send_stanza(iq).await.unwrap();
             } else if let Some(stanza) = event.into_stanza() {
-                if stanza.is("iq", "jabber:client") {
-                    let iq = Iq::try_from(stanza).unwrap();
+                if stanza.is("iq", ns::JABBER_CLIENT) {
+                    let iq = Iq::try_from((stanza, ns::JABBER_CLIENT)).unwrap();
                     if let IqType::Result(Some(payload)) = iq.payload {
                         if payload.is("query", ns::DISCO_INFO) {
                             if let Ok(disco_info) = DiscoInfoResult::try_from(payload) {
@@ -64,11 +65,10 @@ async fn main() {
     }
 }
 
-fn make_disco_iq(target: Jid) -> Element {
+fn make_disco_iq(target: Jid) -> Iq {
     Iq::from_get("disco", DiscoInfoQuery { node: None })
         .with_id(String::from("contact"))
         .with_to(target)
-        .into()
 }
 
 fn convert_field(field: Vec<String>) -> String {

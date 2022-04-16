@@ -110,7 +110,7 @@ impl TryFrom<Element> for Tune {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<Tune, Error> {
-        check_self!(elem, "tune", TUNE);
+        check_self!(elem, "tune", crate::ns::TUNE);
         check_no_attributes!(elem, "tune");
 
         let mut tune = Tune::new();

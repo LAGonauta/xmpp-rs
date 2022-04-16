@@ -64,7 +64,7 @@ impl TryFrom<Element> for XhtmlIm {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<XhtmlIm, Error> {
-        check_self!(elem, "html", XHTML_IM);
+        check_self!(elem, "html", crate::ns::XHTML_IM);
         check_no_attributes!(elem, "html");
 
         let mut bodies = HashMap::new();

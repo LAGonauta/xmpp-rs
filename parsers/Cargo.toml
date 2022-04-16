@@ -25,8 +25,6 @@ blake2 = "0.10.4"
 chrono = { version = "0.4.5", default-features = false, features = ["std"] }
 
 [features]
-# Build xmpp-parsers to make components instead of clients.
-component = []
 # Disable validation of unknown attributes.
 disable-validation = []
 serde = ["jid/serde"]

@@ -5,6 +5,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use xmpp_parsers::bind::{BindQuery, BindResponse};
 use xmpp_parsers::iq::{Iq, IqType};
 use xmpp_parsers::Jid;
+use xmpp_parsers::ns;
 
 use crate::xmpp_codec::Packet;
 use crate::xmpp_stream::XMPPStream;
@@ -26,7 +27,7 @@ pub async fn bind<S: AsyncRead + AsyncWrite + Unpin>(
 
         loop {
             match stream.next().await {
-                Some(Ok(Packet::Stanza(stanza))) => match Iq::try_from(stanza) {
+                Some(Ok(Packet::Stanza(stanza))) => match Iq::try_from((stanza, ns::JABBER_CLIENT)) {
                     Ok(iq) if iq.id == BIND_REQ_ID => match iq.payload {
                         IqType::Result(payload) => {
                             payload

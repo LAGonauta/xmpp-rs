@@ -11,6 +11,7 @@ use tokio_native_tls::TlsStream;
 use tokio_rustls::client::TlsStream;
 use tokio_stream::StreamExt;
 use xmpp_parsers::{ns, Element, Jid};
+use xmpp_parsers::stanza::Stanza;
 
 use super::auth::auth;
 use super::bind::bind;
@@ -94,7 +95,12 @@ impl Client {
     }
 
     /// Send stanza
-    pub async fn send_stanza<E>(&mut self, stanza: E) -> Result<(), Error>
+    pub async fn send_stanza<E: Stanza>(&mut self, stanza: E) -> Result<(), Error> {
+        self.send(Packet::Stanza(stanza.into_element(ns::JABBER_CLIENT))).await
+    }
+
+    /// Send stanza
+    pub async fn send_element<E>(&mut self, stanza: E) -> Result<(), Error>
     where
         E: Into<Element>,
     {

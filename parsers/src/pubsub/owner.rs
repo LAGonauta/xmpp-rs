@@ -147,7 +147,7 @@ impl TryFrom<Element> for PubSubOwner {
     type Error = Error;
 
     fn try_from(elem: Element) -> Result<PubSubOwner, Error> {
-        check_self!(elem, "pubsub", PUBSUB_OWNER);
+        check_self!(elem, "pubsub", crate::ns::PUBSUB_OWNER);
         check_no_attributes!(elem, "pubsub");
 
         let mut payload = None;

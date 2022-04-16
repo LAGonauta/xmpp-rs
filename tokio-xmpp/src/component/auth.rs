@@ -12,7 +12,7 @@ pub async fn auth<S: AsyncRead + AsyncWrite + Unpin>(
     password: String,
 ) -> Result<(), Error> {
     let nonza = Handshake::from_password_and_stream_id(&password, &stream.id);
-    stream.send_stanza(nonza).await?;
+    stream.send_element(nonza).await?;
 
     loop {
         match stream.next().await {

@@ -154,7 +154,7 @@ impl TryFrom<Element> for Failure {
     type Error = Error;
 
     fn try_from(root: Element) -> Result<Failure, Error> {
-        check_self!(root, "failure", SASL);
+        check_self!(root, "failure", crate::ns::SASL);
         check_no_attributes!(root, "failure");
 
         let mut defined_condition = None;

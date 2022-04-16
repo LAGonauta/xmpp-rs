@@ -11,7 +11,8 @@ use tokio::task::LocalSet;
 use tokio_native_tls::TlsStream;
 #[cfg(feature = "tls-rust")]
 use tokio_rustls::client::TlsStream;
-use xmpp_parsers::{ns, Element, Jid, JidParseError};
+use xmpp_parsers::{ns, Jid, JidParseError};
+use xmpp_parsers::stanza::Stanza;
 
 use super::auth::auth;
 use super::bind::bind;
@@ -157,8 +158,8 @@ impl Client {
     }
 
     /// Send stanza
-    pub async fn send_stanza(&mut self, stanza: Element) -> Result<(), Error> {
-        self.send(Packet::Stanza(stanza)).await
+    pub async fn send_stanza<E: Stanza>(&mut self, stanza: E) -> Result<(), Error> {
+        self.send(Packet::Stanza(stanza.into_element(ns::JABBER_CLIENT))).await
     }
 
     /// End connection by sending `</stream:stream>`

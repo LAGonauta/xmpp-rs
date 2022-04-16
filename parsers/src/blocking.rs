@@ -34,11 +34,11 @@ macro_rules! generate_blocking_element {
             type Error = Error;
 
             fn try_from(elem: Element) -> Result<$elem, Error> {
-                check_self!(elem, $name, BLOCKING);
+                check_self!(elem, $name, crate::ns::BLOCKING);
                 check_no_attributes!(elem, $name);
                 let mut items = vec!();
                 for child in elem.children() {
-                    check_self!(child, "item", BLOCKING);
+                    check_self!(child, "item", crate::ns::BLOCKING);
                     check_no_unknown_attributes!(child, "item", ["jid"]);
                     check_no_children!(child, "item");
                     items.push(get_attr!(child, "jid", Required));

@@ -6,7 +6,7 @@ use std::str::FromStr;
 use tokio_xmpp::Component;
 use xmpp_parsers::message::{Body, Message, MessageType};
 use xmpp_parsers::presence::{Presence, Show as PresenceShow, Type as PresenceType};
-use xmpp_parsers::{Element, Jid};
+use xmpp_parsers::{Jid, ns};
 
 #[tokio::main]
 async fn main() {
@@ -42,7 +42,7 @@ async fn main() {
     // Main loop, processes events
     loop {
         if let Some(stanza) = component.next().await {
-            if let Some(message) = Message::try_from(stanza).ok() {
+            if let Some(message) = Message::try_from((stanza, ns::COMPONENT)).ok() {
                 // This is a message we'll echo
                 match (message.from, message.bodies.get("")) {
                     (Some(from), Some(body)) => {
@@ -61,7 +61,7 @@ async fn main() {
 }
 
 // Construct a <presence/>
-fn make_presence(from: Jid, to: Jid) -> Element {
+fn make_presence(from: Jid, to: Jid) -> Presence {
     let mut presence = Presence::new(PresenceType::None);
     presence.from = Some(from);
     presence.to = Some(to);
@@ -69,12 +69,12 @@ fn make_presence(from: Jid, to: Jid) -> Element {
     presence
         .statuses
         .insert(String::from("en"), String::from("Echoing messages."));
-    presence.into()
+    presence
 }
 
 // Construct a chat <message/>
-fn make_reply(to: Jid, body: &str) -> Element {
+fn make_reply(to: Jid, body: &str) -> Message {
     let mut message = Message::new(Some(to));
     message.bodies.insert(String::new(), Body(body.to_owned()));
-    message.into()
+    message
 }

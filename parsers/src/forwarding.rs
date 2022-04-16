@@ -4,8 +4,32 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+use crate::ns;
 use crate::delay::Delay;
 use crate::message::Message;
+use crate::util::error::Error;
+use crate::Element;
+use std::convert::TryFrom;
+use std::convert::TryInto;
+use crate::stanza::Stanza;
+
+/// A Message from the jabber:client XML namespace
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClientMessage (pub Message);
+
+impl TryFrom<Element> for ClientMessage {
+    type Error = Error;
+
+    fn try_from(root: Element) -> Result<ClientMessage, Error> {
+        Ok(ClientMessage ((root, ns::JABBER_CLIENT).try_into()?))
+    }
+}
+
+impl From<ClientMessage> for Element {
+    fn from(ClientMessage(message): ClientMessage) -> Element {
+        message.into_element(ns::JABBER_CLIENT)
+    }
+}
 
 generate_element!(
     /// Contains a forwarded stanza, either standalone or part of another
@@ -17,7 +41,7 @@ generate_element!(
 
         // XXX: really?  Option?
         /// The stanza being forwarded.
-        stanza: Option<Message> = ("message", DEFAULT_NS) => Message
+        stanza: Option<ClientMessage> = ("message", JABBER_CLIENT) => ClientMessage
 
         // TODO: also handle the two other stanza possibilities.
     ]
@@ -81,7 +105,7 @@ mod tests {
         let elem: Element = "<message xmlns='jabber:client' to='juliet@capulet.example/balcony' from='romeo@montague.example/home'/>"
           .parse()
           .unwrap();
-        let message = Message::try_from(elem).unwrap();
+        let message = ClientMessage::try_from(elem).unwrap();
 
         let elem: Element =
             "<delay xmlns='urn:xmpp:delay' from='capulet.com' stamp='2002-09-10T23:08:25Z'/>"
