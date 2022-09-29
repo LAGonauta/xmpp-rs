@@ -6,6 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use crate::ns;
+use crate::stanza::Stanza;
 use crate::stanza_error::StanzaError;
 use crate::util::error::Error;
 use crate::Element;
@@ -221,6 +222,21 @@ impl From<Iq> for Element {
         };
         stanza.append_child(elem);
         stanza
+    }
+}
+
+impl Stanza for Iq {
+    fn payloads(&self) -> Box<dyn Iterator<Item = Element>> {
+        Box::new(
+            match &self.payload {
+                IqType::Get(elem) | IqType::Set(elem) | IqType::Result(Some(elem)) => {
+                    Some(elem.clone())
+                }
+                IqType::Error(error) => Some(Into::into(error.clone())),
+                IqType::Result(None) => None,
+            }
+            .into_iter(),
+        )
     }
 }
 

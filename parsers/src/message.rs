@@ -5,6 +5,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use crate::ns;
+use crate::stanza::Stanza;
 use crate::util::error::Error;
 use crate::Element;
 use jid::Jid;
@@ -238,6 +239,42 @@ impl From<Message> for Element {
     }
 }
 
+impl Stanza for Message {
+    fn payloads(&self) -> Box<dyn Iterator<Item = Element>> {
+        Box::new(
+            self.bodies
+                .clone()
+                .into_iter()
+                .map(|(lang, body)| {
+                    Element::builder("body", ns::DEFAULT_NS)
+                        .attr(
+                            "xml:lang",
+                            match lang.as_ref() {
+                                "" => None,
+                                lang => Some(lang),
+                            },
+                        )
+                        .append(body)
+                        .build()
+                })
+                .chain(self.subjects.clone().into_iter().map(|(lang, subject)| {
+                    Element::builder("subject", ns::DEFAULT_NS)
+                        .attr(
+                            "xml:lang",
+                            match lang.as_ref() {
+                                "" => None,
+                                lang => Some(lang),
+                            },
+                        )
+                        .append(subject)
+                        .build()
+                }))
+                .chain(self.thread.clone().map(Into::into).into_iter())
+                .chain(self.payloads.clone().into_iter()),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -403,5 +440,32 @@ mod tests {
         let message = Message::try_from(elem).unwrap();
         let elem2 = message.into();
         assert_eq!(elem1, elem2);
+    }
+
+    #[test]
+    fn message_stanza_payloads() {
+        let mut message = Message::new(None);
+        message.thread = Some(Thread::from_str("thread-id").unwrap());
+        message.bodies = BTreeMap::new();
+        message
+            .bodies
+            .insert(String::from(""), Body::from_str("Body").unwrap());
+        message.payloads = vec![Element::builder("x", "urn:xmpp:example").build()];
+
+        let mut sorted: Vec<Element> = message.payloads().collect::<Vec<Element>>();
+        sorted.sort_by(|e1, e2| Ord::cmp(e1.name(), e2.name()));
+
+        let res: Vec<Element> = vec![
+            Element::builder("body", ns::DEFAULT_NS)
+                .attr("xml:lang", None::<String>)
+                .append(Body::from_str("Body").unwrap())
+                .build(),
+            Element::builder("thread", ns::DEFAULT_NS)
+                .append(String::from("thread-id"))
+                .build(),
+            Element::builder("x", "urn:xmpp:example").build(),
+        ];
+
+        assert_eq!(sorted, res);
     }
 }

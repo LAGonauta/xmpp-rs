@@ -6,6 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use crate::ns;
+use crate::stanza::Stanza;
 use crate::util::error::Error;
 use jid::Jid;
 use minidom::{Element, IntoAttributeValue};
@@ -333,6 +334,42 @@ impl From<Presence> for Element {
     }
 }
 
+impl Stanza for Presence {
+    fn payloads(&self) -> Box<dyn Iterator<Item = Element> + '_> {
+        Box::new(
+            self.statuses
+                .clone()
+                .into_iter()
+                .map(|(lang, status)| {
+                    Element::builder("status", ns::DEFAULT_NS)
+                        .attr(
+                            "xml:lang",
+                            match lang.as_ref() {
+                                "" => None,
+                                lang => Some(lang),
+                            },
+                        )
+                        .append(status)
+                        .build()
+                })
+                .chain(
+                    if self.priority == 0 {
+                        None
+                    } else {
+                        Some({
+                            Element::builder("priority", ns::DEFAULT_NS)
+                                .append(format!("{}", &self.priority))
+                                .build()
+                        })
+                    }
+                    .into_iter(),
+                )
+                .chain(self.show.as_ref().into_iter().cloned().map(Into::into))
+                .chain(self.payloads.clone().into_iter()),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -650,5 +687,26 @@ mod tests {
             Presence::new(Type::None).with_to(FullJid::new("test", "localhost", "coucou"));
         let elem: Element = presence.into();
         assert_eq!(elem.attr("to"), Some("test@localhost/coucou"));
+    }
+
+    #[test]
+    fn presence_stanza_payloads() {
+        let presence = Presence::new(Type::None)
+            .with_priority(42)
+            .with_show(Show::Away)
+            .with_payloads(vec![Element::builder("x", "urn:xmpp:example").build()]);
+
+        let mut sorted: Vec<Element> = presence.payloads().collect::<Vec<Element>>();
+        sorted.sort_by(|e1, e2| Ord::cmp(e1.name(), e2.name()));
+
+        let res: Vec<Element> = vec![
+            Element::builder("priority", ns::DEFAULT_NS)
+                .append(String::from("42"))
+                .build(),
+            Show::Away.into(),
+            Element::builder("x", "urn:xmpp:example").build(),
+        ];
+
+        assert_eq!(sorted, res);
     }
 }
