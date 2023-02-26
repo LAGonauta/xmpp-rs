@@ -20,12 +20,14 @@ use tokio_xmpp::{AsyncClient as TokioXmppClient, Event as TokioXmppEvent};
 use xmpp_parsers::{
     bookmarks2::Conference,
     caps::{compute_disco, hash_caps, Caps},
+    date::DateTime,
     disco::{DiscoInfoQuery, DiscoInfoResult, Feature, Identity},
     hashes::Algo,
     http_upload::{Header as HttpUploadHeader, SlotRequest, SlotResult},
     iq::{Iq, IqType},
     message::{Body, Message, MessageType},
     muc::{
+        muc::History as MucHistory,
         user::{MucUser, Status},
         Muc,
     },
@@ -192,6 +194,33 @@ impl ClientBuilder<'_> {
     }
 }
 
+pub enum RoomJoinHistory {
+    MaxChars(u32),
+    MaxStanzas(u32),
+    MaxSeconds(u32),
+    Since(DateTime),
+}
+
+pub struct RoomJoinConfig<'a> {
+    pub nick: Option<String>,
+    pub password: Option<String>,
+    pub history: Option<RoomJoinHistory>,
+    pub lang: &'a str,
+    pub status: &'a str,
+}
+
+impl<'a> Default for RoomJoinConfig<'a> {
+    fn default() -> Self {
+        Self {
+            nick: None,
+            password: None,
+            history: None,
+            lang: "en",
+            status: "",
+        }
+    }
+}
+
 pub struct Agent {
     client: TokioXmppClient,
     default_nick: Rc<RefCell<String>>,
@@ -206,24 +235,27 @@ impl Agent {
         self.client.send_end().await
     }
 
-    pub async fn join_room(
-        &mut self,
-        room: BareJid,
-        nick: Option<String>,
-        password: Option<String>,
-        lang: &str,
-        status: &str,
-    ) {
+    pub async fn join_room(&mut self, room: BareJid, config: RoomJoinConfig<'_>) {
         let mut muc = Muc::new();
-        if let Some(password) = password {
+        if let Some(password) = config.password {
             muc = muc.with_password(password);
         }
+        if let Some(history) = config.history {
+            muc.history = Some(match history {
+                RoomJoinHistory::MaxChars(max) => MucHistory::new().with_maxchars(max),
+                RoomJoinHistory::MaxStanzas(max) => MucHistory::new().with_maxstanzas(max),
+                RoomJoinHistory::MaxSeconds(max) => MucHistory::new().with_seconds(max),
+                RoomJoinHistory::Since(since) => MucHistory::new().with_since(since),
+            });
+        };
 
-        let nick = nick.unwrap_or_else(|| self.default_nick.borrow().clone());
+        let nick = config
+            .nick
+            .unwrap_or_else(|| self.default_nick.borrow().clone());
         let room_jid = room.with_resource(nick);
         let mut presence = Presence::new(PresenceType::None).with_to(Jid::Full(room_jid));
         presence.add_payload(muc);
-        presence.set_status(String::from(lang), String::from(status));
+        presence.set_status(String::from(config.lang), String::from(config.status));
         let _ = self.client.send_stanza(presence.into()).await;
     }
 

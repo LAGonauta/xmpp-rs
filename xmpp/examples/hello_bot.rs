@@ -6,7 +6,7 @@
 
 use env_logger;
 use std::env::args;
-use xmpp::{ClientBuilder, ClientFeature, ClientType, Event};
+use xmpp::{ClientBuilder, ClientFeature, ClientType, Event, RoomJoinConfig};
 use xmpp_parsers::{message::MessageType, Jid};
 
 #[tokio::main]
@@ -56,15 +56,14 @@ async fn main() -> Result<(), Option<()>> {
                 }
                 Event::JoinRoom(jid, conference) => {
                     println!("Joining room {} ({:?})…", jid, conference.name);
-                    client
-                        .join_room(
-                            jid,
-                            conference.nick,
-                            conference.password,
-                            "en",
-                            "Yet another bot!",
-                        )
-                        .await;
+                    let config = RoomJoinConfig {
+                        nick: conference.nick,
+                        password: conference.password,
+                        lang: "en",
+                        status: "Yet another bot!",
+                        ..RoomJoinConfig::default()
+                    };
+                    client.join_room(jid, config).await;
                 }
                 Event::LeaveRoom(jid) => {
                     println!("Leaving room {}…", jid);
