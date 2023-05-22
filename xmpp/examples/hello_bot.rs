@@ -6,9 +6,7 @@
 
 use env_logger;
 use std::env::args;
-use std::str::FromStr;
-use xmpp::{ClientBuilder, ClientFeature, ClientType, Event};
-use xmpp_parsers::{message::MessageType, BareJid, Jid};
+use xmpp::{Action, ClientBuilder, ClientFeature, ClientType, Event};
 
 #[tokio::main]
 async fn main() -> Result<(), Option<()>> {
@@ -57,15 +55,14 @@ async fn main() -> Result<(), Option<()>> {
                 }
                 Event::JoinRoom(jid, conference) => {
                     println!("Joining room {} ({:?})…", jid, conference.name);
-                    client
-                        .join_room(
-                            jid,
-                            conference.nick,
-                            conference.password,
-                            "en",
-                            "Yet another bot!",
-                        )
-                        .await;
+                    let join = Action::JoinRoom(
+                        jid,
+                        conference.nick,
+                        conference.password.as_deref(),
+                        "en",
+                        "Yet another bot!",
+                    );
+                    let _ = client.send(join).await;
                 }
                 Event::LeaveRoom(jid) => {
                     println!("Leaving room {}…", jid);
@@ -75,9 +72,8 @@ async fn main() -> Result<(), Option<()>> {
                 }
                 Event::RoomJoined(jid) => {
                     println!("Joined room {}.", jid);
-                    client
-                        .send_message(Jid::Bare(jid), MessageType::Groupchat, "en", "Hello world!")
-                        .await;
+                    let msg = Action::GroupchatMessage(jid, "en", "Hello world!");
+                    let _ = client.send(msg).await;
                 }
                 Event::RoomLeft(jid) => {
                     println!("Left room {}.", jid);
