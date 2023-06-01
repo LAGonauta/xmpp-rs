@@ -2,8 +2,10 @@ Unreleased
 
   * Breaking
     - serde: Jid is now using untagged enum representation (#66)
+    - remove BareJid From<Jid> and From<FullJid> for correctness reasons (#71)
   * Additions
     - From<&Jid> is now implemented for String (#69)
+    - Jid::bare and FullJid::bare extract BareJid from Jid/FullJid (#71)
 
 Version 0.9.3, release 2022-03-07:
   * Updates

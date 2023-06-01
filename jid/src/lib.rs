@@ -133,6 +133,14 @@ impl fmt::Display for Jid {
 }
 
 impl Jid {
+    /// Extracts the [`BareJid`] from the Jid
+    pub fn bare(&self) -> BareJid {
+        match self {
+            Self::Bare(jid) => jid.clone(),
+            Self::Full(jid) => jid.bare(),
+        }
+    }
+
     /// The node part of the Jabber ID, if it exists, else None.
     pub fn node(self) -> Option<String> {
         match self {
@@ -144,15 +152,6 @@ impl Jid {
     pub fn domain(self) -> String {
         match self {
             Jid::Bare(BareJid { domain, .. }) | Jid::Full(FullJid { domain, .. }) => domain,
-        }
-    }
-}
-
-impl From<Jid> for BareJid {
-    fn from(jid: Jid) -> BareJid {
-        match jid {
-            Jid::Full(full) => full.into(),
-            Jid::Bare(bare) => bare,
         }
     }
 }
@@ -276,15 +275,6 @@ impl From<&BareJid> for String {
         }
         string.push_str(&jid.domain);
         string
-    }
-}
-
-impl From<FullJid> for BareJid {
-    fn from(full: FullJid) -> BareJid {
-        BareJid {
-            node: full.node,
-            domain: full.domain,
-        }
     }
 }
 
@@ -483,6 +473,14 @@ impl FullJid {
             node: Some(node.into()),
             domain: domain.into(),
             resource: resource.into(),
+        }
+    }
+
+    /// Extracts the [`BareJid`] from the full JID
+    pub fn bare(&self) -> BareJid {
+        BareJid {
+            node: self.node.clone(),
+            domain: self.domain.clone(),
         }
     }
 
@@ -806,7 +804,7 @@ mod tests {
 
     #[test]
     fn full_to_bare_jid() {
-        let bare: BareJid = FullJid::new("a", "b.c", "d").into();
+        let bare: BareJid = FullJid::new("a", "b.c", "d").bare();
         assert_eq!(bare, BareJid::new("a", "b.c"));
     }
 
@@ -844,8 +842,8 @@ mod tests {
             FullJid::try_from(Jid::Bare(bare.clone())),
             Err(JidParseError::NoResource),
         );
-        assert_eq!(BareJid::from(Jid::Full(full.clone())), bare.clone(),);
-        assert_eq!(BareJid::from(Jid::Bare(bare.clone())), bare,);
+        assert_eq!(Jid::Full(full.clone()).bare(), bare.clone(),);
+        assert_eq!(Jid::Bare(bare.clone()).bare(), bare,);
     }
 
     #[test]

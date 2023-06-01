@@ -348,7 +348,7 @@ impl Agent {
                     let event = match from.clone() {
                         Jid::Full(full) => Event::RoomMessage(
                             message.id.clone(),
-                            from.clone().into(),
+                            from.bare(),
                             full.resource,
                             body.clone(),
                         ),
@@ -359,8 +359,7 @@ impl Agent {
                     events.push(event)
                 }
                 MessageType::Chat | MessageType::Normal => {
-                    let event =
-                        Event::ChatMessage(message.id.clone(), from.clone().into(), body.clone());
+                    let event = Event::ChatMessage(message.id.clone(), from.bare(), body.clone());
                     events.push(event)
                 }
                 _ => (),
