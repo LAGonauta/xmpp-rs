@@ -9,6 +9,8 @@ xxx
         - Presence::with_payload builds a payload into the presence (#79)
         - Message now has constructors for each type ; Message::new still builds a Chat type (#78)
         - Message::with_body builder method appends a body in a given language to the message (#78)
+        - muc::History::disabled method requests 0 maxchars history from MUC (#77)
+        - muc::Muc::without_history builder method requests 0 maxchars history from MUC (#77)
     * Breaking changes:
         - Removed the 'serde' feature. Add it directly by using 'jid'.
         `jid = { version = "*", features = ["serde"] }`.
