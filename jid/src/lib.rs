@@ -154,6 +154,14 @@ impl Jid {
             Jid::Bare(BareJid { domain, .. }) | Jid::Full(FullJid { domain, .. }) => domain,
         }
     }
+
+    /// The resource part of the Jabber ID.
+    pub fn resource(self) -> Option<String> {
+        match self {
+            Jid::Bare(_) => None,
+            Jid::Full(full_jid) => Some(full_jid.resource),
+        }
+    }
 }
 
 impl From<Jid> for BareJid {

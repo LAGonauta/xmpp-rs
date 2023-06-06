@@ -40,6 +40,15 @@ extern crate log;
 
 mod pubsub;
 
+#[cfg(feature = "actions")]
+#[macro_use]
+extern crate async_trait;
+
+#[cfg(feature = "actions")]
+pub mod action;
+#[cfg(feature = "actions")]
+pub use action::{Act, Action};
+
 pub type Error = tokio_xmpp::Error;
 
 #[derive(Debug)]
@@ -217,6 +226,10 @@ pub struct Agent {
 impl Agent {
     pub async fn disconnect(&mut self) -> Result<(), Error> {
         self.client.send_end().await
+    }
+
+    pub async fn action<Success, T: Act<Success>>(&mut self, action: T) -> Result<Success, Error> {
+        action.act(self).await
     }
 
     pub async fn join_room(
