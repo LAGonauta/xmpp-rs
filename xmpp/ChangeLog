@@ -6,6 +6,7 @@ xxxxxxxxxx
     * Improvements:
       - Agent is now Send, by replacing Rc with Arc and RefCell with RwLock (#64)
 	  - ClientBuilder now has a set_resource method for manual resource management (#72)
+	  - the action module is enabled by the `actions` feature (#75) and providers a more robust and ergonomic API
 
 Version 0.4.0:
 2023-05-18 [ Maxime “pep” Buquet <pep@bouah.net>, Emmanuel Gil Peyrot <linkmauve@linkmauve.fr> ]
