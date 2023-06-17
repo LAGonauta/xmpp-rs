@@ -17,11 +17,46 @@ pub struct JoinRoomAction {
     pub history: History,
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct JoinRoomResult {
+    pub nicks: Vec<String>,
+    pub topic: String,
+}
+
 #[async_trait]
-impl Act<()> for JoinRoomAction {
-    async fn act(self, agent: &mut Agent) -> Result<(), Error> {
+impl Act<JoinRoomResult> for JoinRoomAction {
+    async fn act(self, agent: &mut Agent) -> Result<JoinRoomResult, Error> {
         agent.client.send_stanza(self.clone().into()).await?;
-        Ok(())
+
+        let mut recv_presence = agent.hook_muc_presence(self.room.clone());
+        let mut recv_topic = agent.hook_muc_topic(self.room.clone());
+        let mut res = JoinRoomResult::default();
+
+        info!("Waiting for room response");
+        // TODO: Why deadlock?!
+        //let res = tokio::spawn(async move {
+        //loop {
+        tokio::select! {
+            hook_res = recv_presence.recv() => {
+                if let Some(nick) = hook_res {
+                    res.nicks.push(nick);
+                }
+                // break
+            },
+            hook_res = recv_topic.recv() => {
+                if let Some((_opt_nick, subject, _lang)) = hook_res {
+                    res.topic = subject.0;
+                }
+                //break
+            }
+        }
+        //}
+
+        //return res;
+
+        //}).await.unwrap();
+
+        Ok(res)
     }
 }
 
