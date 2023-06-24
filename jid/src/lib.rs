@@ -433,8 +433,13 @@ impl FullJid {
         self.inner.domain()
     }
 
+    /// The resource part of the full JID, as a [`ResourcePart`].
+    pub fn resource(&self) -> ResourcePart {
+        ResourcePart::new_unchecked(self.inner.resource().unwrap())
+    }
+
     /// The optional resource of the Jabber ID.  Since this is a full JID it is always present.
-    pub fn resource(&self) -> &str {
+    pub fn resource_str(&self) -> &str {
         self.inner.resource().unwrap()
     }
 

@@ -5,7 +5,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use super::Agent;
-use crate::Event;
+use crate::{Event, Room};
 use std::convert::TryFrom;
 use std::str::FromStr;
 use xmpp_parsers::{
@@ -41,9 +41,9 @@ pub(crate) async fn handle_event(from: &Jid, elem: Element, agent: &mut Agent) -
                     match Conference::try_from(payload) {
                         Ok(conference) => {
                             if conference.autojoin == Autojoin::True {
-                                events.push(Event::JoinRoom(jid, conference));
+                                events.push(Event::JoinRoom(Room::from_bare_dangerous(&jid), conference));
                             } else {
-                                events.push(Event::LeaveRoom(jid));
+                                events.push(Event::LeaveRoom(Room::from_bare_dangerous(&jid)));
                             }
                         }
                         Err(err) => println!("not bookmark: {}", err),
@@ -59,7 +59,7 @@ pub(crate) async fn handle_event(from: &Jid, elem: Element, agent: &mut Agent) -
                     assert_eq!(items.len(), 1);
                     let item = items.clone().pop().unwrap();
                     let jid = BareJid::from_str(&item.0).unwrap();
-                    events.push(Event::LeaveRoom(jid));
+                    events.push(Event::LeaveRoom(Room::from_bare_dangerous(&jid)));
                 }
                 ref node => unimplemented!("node {}", node),
             }
@@ -98,7 +98,7 @@ pub(crate) fn handle_iq_result(from: &Jid, elem: Element) -> impl IntoIterator<I
                     match Conference::try_from(payload) {
                         Ok(conference) => {
                             if let Autojoin::True = conference.autojoin {
-                                events.push(Event::JoinRoom(jid, conference));
+                                events.push(Event::JoinRoom(Room::from_bare_dangerous(&jid), conference));
                             }
                         }
                         Err(err) => panic!("Wrong payload type in bookmarks 2 item: {}", err),

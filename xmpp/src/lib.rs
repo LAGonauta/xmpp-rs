@@ -39,6 +39,8 @@ use xmpp_parsers::{
 extern crate log;
 
 mod pubsub;
+mod room;
+pub use room::{Room, RoomNick, RoomParticipant};
 
 pub type Error = tokio_xmpp::Error;
 
@@ -72,7 +74,6 @@ pub enum ClientFeature {
 }
 
 pub type Id = Option<String>;
-pub type RoomNick = String;
 
 #[derive(Debug)]
 pub enum Event {
@@ -84,15 +85,22 @@ pub enum Event {
     #[cfg(feature = "avatars")]
     AvatarRetrieved(Jid, String),
     ChatMessage(Id, BareJid, Body),
-    JoinRoom(BareJid, Conference),
-    LeaveRoom(BareJid),
+    /// Received a bookmark from the server about a specific Room, with information
+    /// about autojoin settings.
+    JoinRoom(Room, Conference),
+    /// The client left a Room (TODO: only this client or any client?)
+    LeaveRoom(Room),
+    /// The client is leaving all rooms (TODO: is this received when another client asks to leave all rooms?)
     LeaveAllRooms,
-    RoomJoined(BareJid),
-    RoomLeft(BareJid),
-    RoomMessage(Id, BareJid, RoomNick, Body),
+    /// You just joined a room (TODO: on this client or any client?)
+    RoomJoined(Room),
+    /// You just left a room (TODO: on this client or any client ?)
+    RoomLeft(Room),
+    /// Received a message from a Room, by a person identified by their RoomNick.
+    RoomMessage(Id, RoomParticipant, Body),
     /// A private message received from a room, containing the message ID, the room's BareJid,
     /// the sender's nickname, and the message body.
-    RoomPrivateMessage(Id, BareJid, RoomNick, Body),
+    RoomPrivateMessage(Id, Room, RoomNick, Body),
     ServiceMessage(Id, BareJid, Body),
     HttpUploadedFile(String),
 }
@@ -221,7 +229,7 @@ impl Agent {
 
     pub async fn join_room(
         &mut self,
-        room: BareJid,
+        room: Room,
         nick: Option<String>,
         password: Option<String>,
         lang: &str,
@@ -233,7 +241,7 @@ impl Agent {
         }
 
         let nick = nick.unwrap_or_else(|| self.default_nick.read().unwrap().clone());
-        let room_jid = room.with_resource_str(&nick).unwrap();
+        let room_jid = room.bare().with_resource_str(&nick).unwrap();
         let mut presence = Presence::new(PresenceType::None).with_to(room_jid);
         presence.add_payload(muc);
         presence.set_status(String::from(lang), String::from(status));
@@ -262,7 +270,7 @@ impl Agent {
         lang: &str,
         text: &str,
     ) {
-        let recipient: Jid = room.with_resource_str(&recipient).unwrap().into();
+        let recipient: Jid = room.with_resource(recipient.resource()).into();
         let mut message = Message::new(recipient).with_payload(MucUser::new());
         message.type_ = MessageType::Chat;
         message
@@ -367,8 +375,10 @@ impl Agent {
                     let event = match from.clone() {
                         Jid::Full(full) => Event::RoomMessage(
                             message.id.clone(),
-                            from.to_bare(),
-                            full.resource().to_owned(),
+                            RoomParticipant::new(
+                                &Room::from_bare_dangerous(&from.to_bare()),
+                                &RoomNick::from_resource_dangerous(&full.resource()),
+                            ),
                             body.clone(),
                         ),
                         Jid::Bare(bare) => {
@@ -390,8 +400,8 @@ impl Agent {
                                 }
                                 Jid::Full(full) => Event::RoomPrivateMessage(
                                     message.id.clone(),
-                                    full.to_bare(),
-                                    full.resource().to_owned(),
+                                    Room::from_bare_dangerous(&full.to_bare()),
+                                    RoomNick::from_resource_dangerous(&full.resource()),
                                     body.clone(),
                                 ),
                             };
@@ -431,7 +441,7 @@ impl Agent {
             };
             for status in muc_user.status.into_iter() {
                 if status == Status::SelfPresence {
-                    events.push(Event::RoomJoined(from.clone()));
+                    events.push(Event::RoomJoined(Room::from_bare_dangerous(&from)));
                     break;
                 }
             }

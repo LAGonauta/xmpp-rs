@@ -67,16 +67,16 @@ async fn main() -> Result<(), Option<()>> {
                         )
                         .await;
                 }
-                Event::LeaveRoom(jid) => {
+                Event::LeaveRoom(room) => {
                     println!("Leaving room {}…", jid);
                 }
                 Event::LeaveAllRooms => {
                     println!("Leaving all rooms…");
                 }
-                Event::RoomJoined(jid) => {
+                Event::RoomJoined(room) => {
                     println!("Joined room {}.", jid);
                     client
-                        .send_message(Jid::Bare(jid), MessageType::Groupchat, "en", "Hello world!")
+                        .send_message(Jid::Bare(jid.bare().clone()), MessageType::Groupchat, "en", "Hello world!")
                         .await;
                 }
                 Event::RoomLeft(jid) => {
