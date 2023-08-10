@@ -33,6 +33,11 @@ impl History {
         History::default()
     }
 
+    /// Don't request history from MUC
+    pub fn disabled() -> Self {
+        Self::new().with_maxchars(0)
+    }
+
     /// Set how many characters of history to send.
     pub fn with_maxchars(mut self, maxchars: u32) -> Self {
         self.maxchars = Some(maxchars);
@@ -87,6 +92,12 @@ impl Muc {
     /// Join a room with only that much history.
     pub fn with_history(mut self, history: History) -> Self {
         self.history = Some(history);
+        self
+    }
+
+    /// Join a room without history.
+    pub fn without_history(mut self) -> Self {
+        self.history = Some(History::disabled());
         self
     }
 }
