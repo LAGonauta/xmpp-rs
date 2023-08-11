@@ -73,6 +73,10 @@ pub enum ClientFeature {
 
 pub type Id = Option<String>;
 pub type RoomNick = String;
+pub type Password<'a> = &'a str;
+pub type Lang<'a> = &'a str;
+pub type TextMessage<'a> = &'a str;
+pub type PresenceStatus<'a> = &'a str;
 
 #[derive(Debug)]
 pub enum Event {
@@ -97,6 +101,21 @@ pub enum Event {
     HttpUploadedFile(String),
 }
 
+#[derive(Debug)]
+pub enum Action<'a> {
+    Disconnect,
+    ChatMessage(Jid, Lang<'a>, TextMessage<'a>),
+    GroupchatMessage(BareJid, Lang<'a>, TextMessage<'a>),
+    JoinRoom(
+        BareJid,
+        Option<RoomNick>,
+        Option<Password<'a>>,
+        Lang<'a>,
+        PresenceStatus<'a>,
+    ),
+}
+
+#[derive(Default)]
 pub struct ClientBuilder<'a> {
     jid: BareJid,
     password: &'a str,
@@ -215,11 +234,7 @@ pub struct Agent {
 }
 
 impl Agent {
-    pub async fn disconnect(&mut self) -> Result<(), Error> {
-        self.client.send_end().await
-    }
-
-    pub async fn join_room(
+    async fn join_room(
         &mut self,
         room: BareJid,
         nick: Option<String>,
@@ -240,13 +255,7 @@ impl Agent {
         let _ = self.client.send_stanza(presence.into()).await;
     }
 
-    pub async fn send_message(
-        &mut self,
-        recipient: Jid,
-        type_: MessageType,
-        lang: &str,
-        text: &str,
-    ) {
+    async fn send_message(&mut self, recipient: Jid, type_: MessageType, lang: &str, text: &str) {
         let mut message = Message::new(Some(recipient));
         message.type_ = type_;
         message
@@ -279,6 +288,35 @@ impl Agent {
         let mut presence = Presence::new(PresenceType::None);
         presence.add_payload(caps);
         presence
+    }
+
+    pub async fn send(&mut self, action: Action<'_>) -> Result<(), Error> {
+        Ok(match action {
+            Action::Disconnect => self.client.send_end().await?,
+            Action::ChatMessage(jid, lang, msg) => {
+                self.send_message(jid, MessageType::Chat, lang.as_ref(), msg.as_ref())
+                    .await
+            }
+            Action::GroupchatMessage(jid, lang, msg) => {
+                self.send_message(
+                    Jid::Bare(jid),
+                    MessageType::Groupchat,
+                    lang.as_ref(),
+                    msg.as_ref(),
+                )
+                .await
+            }
+            Action::JoinRoom(bare, nick, password, lang, status) => {
+                self.join_room(
+                    bare,
+                    nick,
+                    password.map(String::from),
+                    lang.as_ref(),
+                    status.as_ref(),
+                )
+                .await
+            }
+        })
     }
 
     async fn handle_iq(&mut self, iq: Iq) -> Vec<Event> {
