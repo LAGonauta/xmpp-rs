@@ -21,10 +21,18 @@ tokio = { version = "1", features = ["fs"] }
 log = "0.4"
 reqwest = { version = "0.11.8", features = ["stream"] }
 tokio-util = { version = "0.7", features = ["codec"] }
+# For actions API
+async-trait = { version = "0.1", optional = true }
 
 [dev-dependencies]
 env_logger = "0.10"
+xmpp = { path = ".", features = [ "actions" ] }
 
 [features]
 default = ["avatars"]
 avatars = []
+actions = [ "dep:async-trait" ]
+
+[[example]]
+name = "actions_bot"
+required-features = [ "actions" ]
