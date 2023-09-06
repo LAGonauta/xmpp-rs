@@ -4,12 +4,15 @@ use futures::{sink::SinkExt, stream::StreamExt};
 use {
     std::convert::TryFrom,
     std::sync::Arc,
+    std::io::BufReader,
+    std::fs::File,
     tokio_rustls::{
         client::TlsStream,
-        rustls::{ClientConfig, OwnedTrustAnchor, RootCertStore, ServerName},
+        rustls::{ClientConfig, OwnedTrustAnchor, RootCertStore, ServerName, Certificate},
         TlsConnector,
     },
     webpki_roots,
+    rustls_pemfile,
 };
 
 #[cfg(feature = "tls-native")]
@@ -52,6 +55,17 @@ async fn get_tls_stream<S: AsyncRead + AsyncWrite + Unpin>(
             ta.name_constraints,
         )
     }));
+
+    if let Some(path) = option_env!("EXTRA_CERTIFICATES") {
+        let file = File::open(path)?;
+        let mut reader = BufReader::new(file);
+        let certs = rustls_pemfile::certs(&mut reader)?;
+        let found_certs: Vec<Certificate> = certs.into_iter().map(Certificate).collect()?;
+        for found_cert in found_certs {
+            root_store.add(&found_cert);
+        }
+    }
+
     let config = ClientConfig::builder()
         .with_safe_defaults()
         .with_root_certificates(root_store)

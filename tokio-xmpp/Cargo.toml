@@ -31,6 +31,7 @@ rxml = "0.9.1"
 webpki-roots = { version = "0.25", optional = true }
 rand = "^0.8"
 syntect = { version = "5", optional = true }
+rustls-pemfile = { version = "1.0.3", optional = true }
 
 [dev-dependencies]
 env_logger = "0.10"
@@ -39,7 +40,7 @@ env_logger = "0.10"
 rustc_version = "0.4"
 
 [features]
-default = ["tls-native"]
-tls-rust = ["tokio-rustls", "webpki-roots"]
+default = ["tls-rust"]
+tls-rust = ["tokio-rustls", "webpki-roots", "rustls-pemfile"]
 tls-native = ["tokio-native-tls", "native-tls"]
 syntax-highlighting = ["syntect"]
