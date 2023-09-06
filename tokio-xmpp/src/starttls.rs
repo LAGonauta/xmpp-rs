@@ -60,9 +60,9 @@ async fn get_tls_stream<S: AsyncRead + AsyncWrite + Unpin>(
         let file = File::open(path)?;
         let mut reader = BufReader::new(file);
         let certs = rustls_pemfile::certs(&mut reader)?;
-        let found_certs: Vec<Certificate> = certs.into_iter().map(Certificate).collect()?;
+        let found_certs: Vec<Certificate> = certs.into_iter().map(Certificate).collect::<Vec<Certificate>>();
         for found_cert in found_certs {
-            root_store.add(&found_cert);
+            root_store.add(&found_cert)?;
         }
     }
 
