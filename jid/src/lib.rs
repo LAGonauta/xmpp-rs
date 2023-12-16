@@ -1002,33 +1002,36 @@ mod tests {
         assert_eq!(
             BareJid::from_str("a@b.c"),
             Ok(BareJid::from_parts(
-                Some(&NodePart::new_unchecked("a")),
-                &DomainPart::new_unchecked("b.c")
+                Some(NodeRef::from_str_unchecked("a")),
+                DomainRef::from_str_unchecked("b.c")
             ))
         );
         assert_eq!(
             BareJid::from_str("b.c"),
-            Ok(BareJid::from_parts(None, &DomainPart::new_unchecked("b.c")))
+            Ok(BareJid::from_parts(
+                None,
+                DomainRef::from_str_unchecked("b.c")
+            ))
         );
         assert_eq!(
             BareJid::from_str("test"),
             Ok(BareJid::from_parts(
                 None,
-                &DomainPart::new_unchecked("test")
+                DomainRef::from_str_unchecked("test")
             ))
         );
         assert_eq!(
             BareJid::from_str("localhost"),
             Ok(BareJid::from_parts(
                 None,
-                &DomainPart::new_unchecked("localhost")
+                DomainRef::from_str_unchecked("localhost")
             ))
         );
         assert_eq!(
             BareJid::from_str("test@localhost"),
             Ok(BareJid::from_parts(
-                Some(&NodePart::new_unchecked("test")),
-                &DomainPart::new_unchecked("localhost")
+                Some(NodeRef::from_str_unchecked("test")),
+                DomainRef::from_str_unchecked("localhost")
             ))
         );
     }
