@@ -94,6 +94,9 @@ pub const CAPS: &str = "http://jabber.org/protocol/caps";
 /// XEP-0118: User Tune
 pub const TUNE: &str = "http://jabber.org/protocol/tune";
 
+/// XEP-0153: vCard-based avatars. (Also, see https://xmpp.org/extensions/xep-0054.html)
+pub const VCARD: &str = "vcard-temp"; // TODO: I'm not sure if -temp is correct here.
+
 /// XEP-0157: Contact Addresses for XMPP Services
 pub const SERVER_INFO: &str = "http://jabber.org/network/serverinfo";
 
