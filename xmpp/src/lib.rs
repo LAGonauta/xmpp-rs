@@ -334,38 +334,72 @@ impl Agent {
         presence
     }
 
+    /// Handle an <iq> stanza received from the server
+    /// Returns a Vec of higher-level events.
     async fn handle_iq(&mut self, iq: Iq) -> Vec<Event> {
+        // Allocate a vec of Events.
         let mut events = vec![];
+
+        // Extract the JID of the sender, assuming the client's bound jid if absent.
         let from = iq
             .from
             .clone()
             .unwrap_or_else(|| self.client.bound_jid().unwrap().clone());
+
+        // Handle the iq according to its type.
         if let IqType::Get(payload) = iq.payload {
+            // The server wants information from us.
+
             if payload.is("query", ns::DISCO_INFO) {
+                // The server wants our discovery information.
+
+                // Try to parse the discovery query.
                 let query = DiscoInfoQuery::try_from(payload);
+
                 match query {
                     Ok(query) => {
+                        // Parse succeeded; answer the query.
                         let mut disco_info = self.disco.clone();
+
+                        // Declare that the node we're answering for is the one the server asked about.
                         disco_info.node = query.node;
+
+                        // Construct a iq result with the disco info.
                         let iq = Iq::from_result(iq.id, Some(disco_info))
-                            .with_to(iq.from.unwrap())
+                            .with_to(iq.from.unwrap()) // TODO: The server can crash XMPP-RS if the `from` is not set?
                             .into();
-                        let _ = self.client.send_stanza(iq).await;
+
+                        // Send the stanza.
+                        if let Err(e) = self.client.send_stanza(iq).await {
+                            error!("Error while sending Iq stanza: {}", e);
+                        }
                     }
+
                     Err(err) => {
+                        // Parse failure; the server possibly set a malformed stanza.
+
+                        // Construct a StanzaError that reports a bad request.
                         let error = StanzaError::new(
                             ErrorType::Modify,
                             DefinedCondition::BadRequest,
                             "en",
                             &format!("{}", err),
                         );
+
+                        // Construct a response iq stanza.
                         let iq = Iq::from_error(iq.id, error)
                             .with_to(iq.from.unwrap())
                             .into();
-                        let _ = self.client.send_stanza(iq).await;
+
+                        // Send the result stanza.
+                        if let Err(e) = self.client.send_stanza(iq).await {
+                            error!("Error while sending Iq error (bad request) stanza: {}", e);
+                        }
                     }
                 }
             } else {
+                // If we get here, we do not know how to answer this query.
+
                 // We MUST answer unhandled get iqs with a service-unavailable error.
                 let error = StanzaError::new(
                     ErrorType::Cancel,
@@ -373,41 +407,69 @@ impl Agent {
                     "en",
                     "No handler defined for this kind of iq.",
                 );
+
+                // Construct the Error stanza.
                 let iq = Iq::from_error(iq.id, error)
                     .with_to(iq.from.unwrap())
                     .into();
-                let _ = self.client.send_stanza(iq).await;
+
+                // Send it and report errors.
+                if let Err(e) = self.client.send_stanza(iq).await {
+                    error!(
+                        "Error while sending Iq error (service unavailable) stanza: {}",
+                        e
+                    );
+                }
             }
         } else if let IqType::Result(Some(payload)) = iq.payload {
             // TODO: move private iqs like this one somewhere else, for
             // security reasons.
             if payload.is("query", ns::ROSTER) && Some(from.clone()) == iq.from {
-                let roster = Roster::try_from(payload).unwrap();
+                // This is a response to a roster query.  (TODO: Why are we checking iq.from?)
+
+                // Parse the roster.
+                let roster = Roster::try_from(payload).unwrap(); // TODO: The server can crash xmpp-rs by sending a malformed roster!
+
+                // Emit an event for every roster item for the user to interpret.
                 for item in roster.items.into_iter() {
                     events.push(Event::ContactAdded(item));
                 }
             } else if payload.is("pubsub", ns::PUBSUB) {
+                // This is a pubsub iq result; handle it separately.
                 let new_events = pubsub::handle_iq_result(&from, payload);
                 events.extend(new_events);
             } else if payload.is("slot", ns::HTTP_UPLOAD) {
+                // This is an iq result related to an HTTP upload.
                 let new_events = handle_upload_result(&from, iq.id, payload, self).await;
                 events.extend(new_events);
             } else if payload.is("query", ns::PRIVATE) {
+                // This is an iq result related to XEP-0084 legacy bookmarks.
+
+                // Attempt to parse a PrivateXMLQuery from the payload.
                 match PrivateXMLQuery::try_from(payload) {
                     Ok(query) => {
+                        // Parse succeeded; emit a JoinRoom for every bookmark.
                         for conf in query.storage.conferences {
                             let (jid, room) = conf.into_bookmarks2();
                             events.push(Event::JoinRoom(jid, room));
                         }
                     }
                     Err(e) => {
+                        // Error parsing. (TODO: This is different from the error! We use in other places; do we prefer panic! for now?)
                         panic!("Wrong XEP-0048 v1.0 Bookmark format: {}", e);
                     }
                 }
             } else if payload.is("query", ns::DISCO_INFO) {
+                // This is an iq result relating to the capabilities of a node.
                 self.handle_disco_info_result_payload(payload, from).await;
+            } else {
+                // We received an iq result of a type we can't handle.
+                // We are getting responses we don't understand for a request we presumably made?
+                error!("Unhandled result stanza payload: {:?}", payload);
             }
         } else if let IqType::Set(_) = iq.payload {
+            // The server wants to set a value on our side; we do not currently support this.
+
             // We MUST answer unhandled set iqs with a service-unavailable error.
             let error = StanzaError::new(
                 ErrorType::Cancel,
@@ -415,11 +477,20 @@ impl Agent {
                 "en",
                 "No handler defined for this kind of iq.",
             );
+
             let iq = Iq::from_error(iq.id, error)
-                .with_to(iq.from.unwrap())
+                .with_to(iq.from.unwrap()) // TODO: Server can crash us by omitting a `from` attribute.
                 .into();
-            let _ = self.client.send_stanza(iq).await;
+
+            if let Err(e) = self.client.send_stanza(iq).await {
+                error!(
+                    "Error while sending Iq error (service unavailable) stanza: {}",
+                    e
+                );
+            }
         }
+
+        // Return all events generated as a result of processing this stanza.
         events
     }
 
