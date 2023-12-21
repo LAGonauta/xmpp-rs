@@ -5,9 +5,11 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 //! This module implements vCard, for the purpose of vCard-based avatars as defined in
-//! [https://xmpp.org/extensions/xep-0153.html](XEP-0153).
+//! [XEP-0054](https://xmpp.org/extensions/xep-0054.html).
 //!
 //! Only the <PHOTO> element is supported as a member of <vCard> at the moment.
+//! For vCard updates defined in [XEP-0153](https://xmpp.org/extensions/xep-0153.html),
+//! see [`vcard_update`][crate::vcard_update] module.
 
 use minidom::Element;
 use crate::{Error, ns};
@@ -100,6 +102,8 @@ mod tests {
     use crate::Element;
     use crate::ns;
     use base64::Engine;
+    use base64::Engine;
+    use std::str::FromStr;
 
     #[test]
     fn test_vcard() {
