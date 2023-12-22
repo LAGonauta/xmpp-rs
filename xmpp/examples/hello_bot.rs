@@ -31,7 +31,8 @@ async fn main() -> Result<(), Option<()>> {
         .enable_feature(ClientFeature::Avatars)
         .enable_feature(ClientFeature::ContactList)
         .enable_feature(ClientFeature::JoinRooms)
-        .build();
+        .build()
+        .await;
 
     while let Some(events) = client.wait_for_events().await {
         for event in events {
@@ -86,7 +87,7 @@ async fn main() -> Result<(), Option<()>> {
                     println!("Message in room {} from {}: {}", jid, nick, body.0);
                 }
                 Event::AvatarRetrieved(jid, path) => {
-                    println!("Received avatar for {} in {}.", jid, path);
+                    println!("Received avatar for {} in {:?}.", jid, path);
                 }
                 _ => (),
             }

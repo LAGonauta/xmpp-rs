@@ -4,10 +4,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-use super::Agent;
-use crate::Event;
-use std::fs::{self, File};
-use std::io::{self, Write};
+use crate::{Agent, DataStoreError, Event, TableKey};
 use tokio_xmpp::parsers::{
     avatar::{Data, Metadata},
     iq::Iq,
@@ -17,6 +14,7 @@ use tokio_xmpp::parsers::{
         pubsub::{Items, PubSub},
         NodeName,
     },
+    sha1::{Digest, Sha1},
     Jid,
 };
 
@@ -32,18 +30,25 @@ pub(crate) async fn handle_metadata_pubsub_event(
             match Metadata::try_from(payload) {
                 Ok(metadata) => {
                     for info in metadata.infos {
-                        let filename = format!("data/{}/{}", from, &*info.id.to_hex());
-                        let file_length = match fs::metadata(filename.clone()) {
-                            Ok(metadata) => metadata.len(),
-                            Err(_) => 0,
-                        };
-                        // TODO: Also check the hash.
-                        if info.bytes as u64 == file_length {
-                            events.push(Event::AvatarRetrieved(from.clone(), filename));
-                        } else {
-                            let iq = download_avatar(from);
-                            let _ = agent.client.send_stanza(iq.into()).await;
+                        // TODO: error handling
+                        let avatar_store = agent
+                            .store
+                            .table("avatar")
+                            .await
+                            .expect("Failed to open avatar table");
+                        let avatar_id = &*info.id.to_hex();
+                        if let Ok(file_length) = avatar_store.len(&avatar_id).await {
+                            // Hash was checked when saving, no need to check again.
+                            // But check file length for detect truncated write (poweroff)
+                            if info.bytes as u64 == file_length {
+                                let table_key =
+                                    TableKey::new("avatar".to_string(), avatar_id.to_string());
+                                events.push(Event::AvatarRetrieved(from.clone(), table_key));
+                                continue;
+                            }
                         }
+                        let iq = download_avatar(from);
+                        let _ = agent.client.send_stanza(iq.into()).await;
                     }
                 }
 
@@ -69,29 +74,61 @@ fn download_avatar(from: &Jid) -> Iq {
 
 // The return value of this function will be simply pushed to a Vec in the caller function,
 // so it makes no sense to allocate a Vec here - we're lazy instead
-pub(crate) fn handle_data_pubsub_iq<'a>(
+// NOTE: This is only called on avatars namespace
+pub(crate) async fn handle_data_pubsub_iq<'a>(
     from: &'a Jid,
     items: &'a Items,
+    agent: &mut Agent,
 ) -> impl IntoIterator<Item = Event> + 'a {
     let from = from.clone();
-    items
-        .items
-        .iter()
-        .filter_map(move |item| match (&item.id, &item.payload) {
+
+    let mut events = vec![];
+    for item in items.items.iter() {
+        match (&item.id, &item.payload) {
             (Some(id), Some(payload)) => {
                 let data = Data::try_from(payload.clone()).unwrap();
-                let filename = save_avatar(&from, id.0.clone(), &data.data).unwrap();
-                Some(Event::AvatarRetrieved(from.clone(), filename))
+
+                // Try to save. We have None if there is a hash mismatch
+                // TODO: error handling
+                if let Some(table_key) = try_save_avatar(agent, &from, id.0.clone(), &data.data)
+                    .await
+                    .unwrap()
+                {
+                    events.push(Event::AvatarRetrieved(from.clone(), table_key));
+                }
             }
-            _ => None,
-        })
+            _ => {}
+        }
+    }
+
+    events
 }
 
-fn save_avatar(from: &Jid, id: String, data: &[u8]) -> io::Result<String> {
-    let directory = format!("data/{}", from);
-    let filename = format!("data/{}/{}", from, id);
-    fs::create_dir_all(directory)?;
-    let mut file = File::create(&filename)?;
-    file.write_all(data)?;
-    Ok(filename)
+/// Try save a received avatar to the DataStore
+///
+/// Does nothing if the hash does not match the id
+pub async fn try_save_avatar(
+    agent: &mut Agent,
+    from: &Jid,
+    id: String,
+    data: &[u8],
+) -> Result<Option<TableKey>, DataStoreError> {
+    let mut hasher = Sha1::new();
+    hasher.update(data);
+    let hasher = hasher.finalize();
+    // let data_hash = Digest::digest(hasher).to_string();
+    let data_hash = format!("{:x}", hasher);
+
+    if id != data_hash {
+        warn!(
+            "Received avatar id {} from {} with wrong SHA1 hash: {}",
+            id, from, data_hash
+        );
+        return Ok(None);
+    }
+
+    let table_key = TableKey::new("avatar".to_string(), id.to_string());
+    agent.store.set_in_table(&table_key, data).await?;
+
+    Ok(Some(table_key))
 }

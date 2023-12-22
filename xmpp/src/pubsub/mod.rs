@@ -4,8 +4,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-use super::Agent;
-use crate::Event;
+use crate::{Agent, Event};
 use std::str::FromStr;
 use tokio_xmpp::parsers::{
     bookmarks2::{self, Autojoin},
@@ -80,7 +79,11 @@ pub(crate) async fn handle_event(from: &Jid, elem: Element, agent: &mut Agent) -
     events
 }
 
-pub(crate) fn handle_iq_result(from: &Jid, elem: Element) -> impl IntoIterator<Item = Event> {
+pub(crate) async fn handle_iq_result(
+    from: &Jid,
+    elem: Element,
+    agent: &mut Agent,
+) -> impl IntoIterator<Item = Event> {
     let mut events = Vec::new();
     let pubsub = PubSub::try_from(elem).unwrap();
     trace!("PubSub: {:#?}", pubsub);
@@ -88,7 +91,7 @@ pub(crate) fn handle_iq_result(from: &Jid, elem: Element) -> impl IntoIterator<I
         match items.node.0.clone() {
             #[cfg(feature = "avatars")]
             ref node if node == ns::AVATAR_DATA => {
-                let new_events = avatar::handle_data_pubsub_iq(&from, &items);
+                let new_events = avatar::handle_data_pubsub_iq(&from, &items, agent).await;
                 events.extend(new_events);
             }
             ref node if node == ns::BOOKMARKS2 => {

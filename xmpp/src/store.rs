@@ -1,0 +1,125 @@
+use std::env;
+use std::path::PathBuf;
+
+use log::*;
+use tokio::fs;
+
+#[derive(Clone, Debug)]
+pub struct TableKey {
+    pub table: String,
+    pub key: String,
+}
+
+impl TableKey {
+    pub fn new(table: String, key: String) -> TableKey {
+        TableKey { table, key }
+    }
+}
+
+#[derive(Debug)]
+pub struct DataStoreError(Box<dyn std::error::Error + Send>);
+
+impl<E: std::error::Error + 'static + Send> From<E> for DataStoreError {
+    fn from(e: E) -> DataStoreError {
+        DataStoreError(Box::new(e))
+    }
+}
+
+#[async_trait::async_trait]
+pub trait DataStore: Send {
+    async fn has(&self, key: &str) -> Result<bool, DataStoreError>;
+    async fn get(&self, key: &str) -> Result<Vec<u8>, DataStoreError>;
+    async fn get_in_table(&self, table_key: &TableKey) -> Result<Vec<u8>, DataStoreError> {
+        self.table(&table_key.table)
+            .await?
+            .get(&table_key.key)
+            .await
+    }
+    async fn set(&mut self, key: &str, value: &[u8]) -> Result<(), DataStoreError>;
+    async fn set_in_table(
+        &mut self,
+        table_key: &TableKey,
+        value: &[u8],
+    ) -> Result<(), DataStoreError> {
+        self.table(&table_key.table)
+            .await?
+            .set(&table_key.key, value)
+            .await
+    }
+    async fn len(&self, key: &str) -> Result<u64, DataStoreError>;
+    async fn table(&self, table: &str) -> Result<Box<dyn DataStore>, DataStoreError>;
+}
+
+#[derive(Clone, Debug)]
+pub struct FileDataStore {
+    basedir: PathBuf,
+}
+
+impl FileDataStore {
+    pub async fn new(basedir: PathBuf) -> Result<FileDataStore, DataStoreError> {
+        if !fs::try_exists(&basedir).await? {
+            fs::create_dir_all(&basedir).await?;
+        }
+
+        Ok(FileDataStore { basedir })
+    }
+
+    pub async fn from_xdg(dirname: &str) -> Result<FileDataStore, DataStoreError> {
+        let basedir = if let Some(dir) = env_var_or_error("XDG_DATA_HOME")? {
+            PathBuf::from(dir).join(dirname)
+        } else if let Some(dir) = env_var_or_error("HOME")? {
+            PathBuf::from(dir).join(".local/share").join(dirname)
+        } else {
+            warn!("No $XDG_DATA_HOME or $HOME in environment. Using {} in current directory for store.", dirname);
+            PathBuf::from(dirname)
+        };
+
+        info!("Using {} for data store.", basedir.display());
+        Self::new(basedir).await
+    }
+}
+
+#[async_trait::async_trait]
+impl DataStore for FileDataStore {
+    async fn has(&self, key: &str) -> Result<bool, DataStoreError> {
+        let path = self.basedir.join(key);
+        fs::try_exists(path)
+            .await
+            .map_err(|e| DataStoreError::from(e))
+    }
+
+    async fn get(&self, key: &str) -> Result<Vec<u8>, DataStoreError> {
+        let path = self.basedir.join(key);
+        debug!("Reading data from {}", path.display());
+        fs::read(path).await.map_err(|e| DataStoreError::from(e))
+    }
+
+    async fn set(&mut self, key: &str, value: &[u8]) -> Result<(), DataStoreError> {
+        let path = self.basedir.join(key);
+        debug!("Saving data to {}", path.display());
+        fs::write(path, value)
+            .await
+            .map_err(|e| DataStoreError::from(e))
+    }
+
+    async fn len(&self, key: &str) -> Result<u64, DataStoreError> {
+        let path = self.basedir.join(key);
+        let metadata = fs::metadata(path).await?;
+        Ok(metadata.len())
+    }
+
+    async fn table(&self, table: &str) -> Result<Box<dyn DataStore>, DataStoreError> {
+        let store = FileDataStore::new(self.basedir.join(table)).await?;
+        Ok(Box::new(store))
+    }
+}
+
+fn env_var_or_error(var: &str) -> Result<Option<String>, DataStoreError> {
+    match env::var(var) {
+        Ok(val) => Ok(Some(val)),
+        Err(e) => match e {
+            env::VarError::NotPresent => Ok(None),
+            _ => Err(DataStoreError::from(e)),
+        },
+    }
+}
