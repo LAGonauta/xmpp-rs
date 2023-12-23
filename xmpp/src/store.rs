@@ -27,15 +27,12 @@ impl<E: std::error::Error + 'static + Send> From<E> for DataStoreError {
 
 #[async_trait::async_trait]
 pub trait DataStore: Send {
-    async fn has(&self, key: &str) -> Result<bool, DataStoreError>;
-    async fn get(&self, key: &str) -> Result<Vec<u8>, DataStoreError>;
     async fn get_in_table(&self, table_key: &TableKey) -> Result<Vec<u8>, DataStoreError> {
         self.table(&table_key.table)
             .await?
             .get(&table_key.key)
             .await
     }
-    async fn set(&mut self, key: &str, value: &[u8]) -> Result<(), DataStoreError>;
     async fn set_in_table(
         &mut self,
         table_key: &TableKey,
@@ -46,8 +43,15 @@ pub trait DataStore: Send {
             .set(&table_key.key, value)
             .await
     }
+    async fn table(&self, table: &str) -> Result<Box<dyn Table>, DataStoreError>;
+}
+
+#[async_trait::async_trait]
+pub trait Table: Send {
+    async fn has(&self, key: &str) -> Result<bool, DataStoreError>;
+    async fn get(&self, key: &str) -> Result<Vec<u8>, DataStoreError>;
+    async fn set(&mut self, key: &str, value: &[u8]) -> Result<(), DataStoreError>;
     async fn len(&self, key: &str) -> Result<u64, DataStoreError>;
-    async fn table(&self, table: &str) -> Result<Box<dyn DataStore>, DataStoreError>;
 }
 
 #[derive(Clone, Debug)]
@@ -81,6 +85,14 @@ impl FileDataStore {
 
 #[async_trait::async_trait]
 impl DataStore for FileDataStore {
+    async fn table(&self, table: &str) -> Result<Box<dyn Table>, DataStoreError> {
+        let store = FileDataStore::new(self.basedir.join(table)).await?;
+        Ok(Box::new(store))
+    }
+}
+
+#[async_trait::async_trait]
+impl Table for FileDataStore {
     async fn has(&self, key: &str) -> Result<bool, DataStoreError> {
         let path = self.basedir.join(key);
         fs::try_exists(path)
@@ -106,11 +118,6 @@ impl DataStore for FileDataStore {
         let path = self.basedir.join(key);
         let metadata = fs::metadata(path).await?;
         Ok(metadata.len())
-    }
-
-    async fn table(&self, table: &str) -> Result<Box<dyn DataStore>, DataStoreError> {
-        let store = FileDataStore::new(self.basedir.join(table)).await?;
-        Ok(Box::new(store))
     }
 }
 
