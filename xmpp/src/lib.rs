@@ -206,7 +206,7 @@ impl ClientBuilder<'_> {
             let (_, client_name) = &self.disco;
             // TODO: error handling
             self.store = Some(Box::new(
-                FileDataStore::from_xdg(client_name).await.unwrap(),
+                FileDataStore::from_standards(client_name).await.unwrap(),
             ));
         }
 

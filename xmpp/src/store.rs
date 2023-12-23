@@ -1,6 +1,6 @@
-use std::env;
 use std::path::PathBuf;
 
+use directories::ProjectDirs;
 use log::*;
 use tokio::fs;
 
@@ -92,18 +92,15 @@ impl FileDataStore {
         Ok(FileDataStore { basedir })
     }
 
-    pub async fn from_xdg(dirname: &str) -> Result<FileDataStore, DataStoreError> {
-        let basedir = if let Some(dir) = env_var_or_error("XDG_DATA_HOME")? {
-            PathBuf::from(dir).join(dirname)
-        } else if let Some(dir) = env_var_or_error("HOME")? {
-            PathBuf::from(dir).join(".local/share").join(dirname)
-        } else {
-            warn!("No $XDG_DATA_HOME or $HOME in environment. Using {} in current directory for store.", dirname);
-            PathBuf::from(dirname)
-        };
+    pub async fn from_standards(dirname: &str) -> Result<FileDataStore, DataStoreError> {
+        let standards_dir = ProjectDirs::from("rs.xmpp", "", dirname).expect(
+            "Failed to create project directory"
+        );
+
+        let basedir = standards_dir.data_dir();
 
         info!("Using {} for data store.", basedir.display());
-        Self::new(basedir).await
+        Self::new(basedir.to_path_buf()).await
     }
 }
 
@@ -142,15 +139,5 @@ impl Table for FileDataStore {
         let path = self.basedir.join(key);
         let metadata = fs::metadata(path).await?;
         Ok(metadata.len())
-    }
-}
-
-fn env_var_or_error(var: &str) -> Result<Option<String>, DataStoreError> {
-    match env::var(var) {
-        Ok(val) => Ok(Some(val)),
-        Err(e) => match e {
-            env::VarError::NotPresent => Ok(None),
-            _ => Err(DataStoreError::from(e)),
-        },
     }
 }
