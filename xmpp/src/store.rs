@@ -76,6 +76,8 @@ pub trait Table: Send {
     async fn get(&self, key: &str) -> Result<Vec<u8>, DataStoreError>;
     async fn set(&mut self, key: &str, value: &[u8]) -> Result<(), DataStoreError>;
     async fn len(&self, key: &str) -> Result<u64, DataStoreError>;
+    async fn delete(&mut self, key: &str) -> Result<(), DataStoreError>;
+    async fn delete_all(&mut self) -> Result<(), DataStoreError>;
 }
 
 #[derive(Clone, Debug)]
@@ -139,5 +141,17 @@ impl Table for FileDataStore {
         let path = self.basedir.join(key);
         let metadata = fs::metadata(path).await?;
         Ok(metadata.len())
+    }
+
+    async fn delete(&mut self, key: &str) -> Result<(), DataStoreError> {
+        let path = self.basedir.join(key);
+        fs::remove_file(path).await?;
+        Ok(())
+    }
+
+    async fn delete_all(&mut self) -> Result<(), DataStoreError> {
+        fs::remove_dir_all(&self.basedir).await?;
+        fs::create_dir_all(&self.basedir).await?;       
+        Ok(())
     }
 }
