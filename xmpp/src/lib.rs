@@ -43,7 +43,7 @@ extern crate log;
 mod pubsub;
 
 mod store;
-pub use store::{DataStore, DataStoreError, FileDataStore, TableID, TableKey};
+pub use store::{DataStore, DataStoreError, FileDataStore, Table, TableID, TableKey};
 
 pub type Error = tokio_xmpp::Error;
 
@@ -152,6 +152,11 @@ impl ClientBuilder<'_> {
 
     pub fn set_lang(mut self, lang: Vec<String>) -> Self {
         self.lang = lang;
+        self
+    }
+
+    pub fn set_store(mut self, store: impl DataStore + 'static) -> Self {
+        self.store = Some(Box::new(store));
         self
     }
 
