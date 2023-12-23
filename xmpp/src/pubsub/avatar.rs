@@ -37,14 +37,18 @@ pub(crate) async fn handle_metadata_pubsub_event(
                             .await
                             .expect("Failed to open avatar table");
                         let avatar_id = &*info.id.to_hex();
-                        if let Ok(file_length) = avatar_store.len(&avatar_id).await {
-                            // Hash was checked when saving, no need to check again.
-                            // But check file length for detect truncated write (poweroff)
-                            if info.bytes as u64 == file_length {
-                                let table_key =
-                                    TableKey::new(TableID::Avatar, avatar_id.to_string());
-                                events.push(Event::AvatarRetrieved(from.clone(), table_key));
-                                continue;
+                        // Check if entry exists
+                        if let Ok(true) = avatar_store.has(&avatar_id).await {
+                            if let Ok(file_length) = avatar_store.len(&avatar_id).await {
+                                // Hash was checked when saving, no need to check again.
+                                // But check file length for detect truncated write (poweroff)
+                                // TODO: Maybe don't check length for more speed?
+                                if info.bytes as u64 == file_length {
+                                    let table_key =
+                                        TableKey::new(TableID::Avatar, avatar_id.to_string());
+                                    events.push(Event::AvatarRetrieved(from.clone(), table_key));
+                                    continue;
+                                }
                             }
                         }
                         let iq = download_avatar(from);
