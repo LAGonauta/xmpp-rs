@@ -5,13 +5,37 @@ use log::*;
 use tokio::fs;
 
 #[derive(Clone, Debug)]
+pub enum TableID {
+    /// Raw avatar storage
+    Avatar,
+    /// Table defined by client
+    Other(String),
+}
+
+impl TableID {
+    fn as_str(&self) -> &str {
+        match self {
+            TableID::Avatar => "avatar",
+            // TableID::Other(id) => AsRef::<str>::as_ref(id),
+            TableID::Other(id) => id.as_str(),
+        }
+    }
+}
+
+impl<T: AsRef<str>> From<T> for TableID {
+    fn from(t: T) -> TableID {
+        TableID::Other(t.as_ref().to_string())
+    }
+}
+
+#[derive(Clone, Debug)]
 pub struct TableKey {
-    pub table: String,
+    pub table: TableID,
     pub key: String,
 }
 
 impl TableKey {
-    pub fn new(table: String, key: String) -> TableKey {
+    pub fn new(table: TableID, key: String) -> TableKey {
         TableKey { table, key }
     }
 }
@@ -43,7 +67,7 @@ pub trait DataStore: Send {
             .set(&table_key.key, value)
             .await
     }
-    async fn table(&self, table: &str) -> Result<Box<dyn Table>, DataStoreError>;
+    async fn table(&self, table: &TableID) -> Result<Box<dyn Table>, DataStoreError>;
 }
 
 #[async_trait::async_trait]
@@ -85,8 +109,8 @@ impl FileDataStore {
 
 #[async_trait::async_trait]
 impl DataStore for FileDataStore {
-    async fn table(&self, table: &str) -> Result<Box<dyn Table>, DataStoreError> {
-        let store = FileDataStore::new(self.basedir.join(table)).await?;
+    async fn table(&self, table: &TableID) -> Result<Box<dyn Table>, DataStoreError> {
+        let store = FileDataStore::new(self.basedir.join(table.as_str())).await?;
         Ok(Box::new(store))
     }
 }

@@ -4,7 +4,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-use crate::{Agent, DataStoreError, Event, TableKey};
+use crate::{Agent, DataStoreError, Event, TableID, TableKey};
 use tokio_xmpp::parsers::{
     avatar::{Data, Metadata},
     iq::Iq,
@@ -33,7 +33,7 @@ pub(crate) async fn handle_metadata_pubsub_event(
                         // TODO: error handling
                         let avatar_store = agent
                             .store
-                            .table("avatar")
+                            .table(&TableID::Avatar)
                             .await
                             .expect("Failed to open avatar table");
                         let avatar_id = &*info.id.to_hex();
@@ -42,7 +42,7 @@ pub(crate) async fn handle_metadata_pubsub_event(
                             // But check file length for detect truncated write (poweroff)
                             if info.bytes as u64 == file_length {
                                 let table_key =
-                                    TableKey::new("avatar".to_string(), avatar_id.to_string());
+                                    TableKey::new(TableID::Avatar, avatar_id.to_string());
                                 events.push(Event::AvatarRetrieved(from.clone(), table_key));
                                 continue;
                             }
@@ -127,7 +127,7 @@ pub async fn try_save_avatar(
         return Ok(None);
     }
 
-    let table_key = TableKey::new("avatar".to_string(), id.to_string());
+    let table_key = TableKey::new(TableID::Avatar, id.to_string());
     agent.store.set_in_table(&table_key, data).await?;
 
     Ok(Some(table_key))

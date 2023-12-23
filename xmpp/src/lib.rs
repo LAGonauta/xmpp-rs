@@ -43,7 +43,7 @@ extern crate log;
 mod pubsub;
 
 mod store;
-pub use store::{DataStore, DataStoreError, FileDataStore, TableKey};
+pub use store::{DataStore, DataStoreError, FileDataStore, TableID, TableKey};
 
 pub type Error = tokio_xmpp::Error;
 
