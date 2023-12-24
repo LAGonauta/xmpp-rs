@@ -51,7 +51,7 @@ impl<E: std::error::Error + 'static + Send> From<E> for DataStoreError {
 
 #[async_trait::async_trait]
 pub trait DataStore: Send {
-    async fn get_in_table(&mut self, table_key: &TableKey) -> Result<Vec<u8>, DataStoreError> {
+    async fn get_in_table(&self, table_key: &TableKey) -> Result<Vec<u8>, DataStoreError> {
         self.table(&table_key.table)
             .await?
             .get(&table_key.key)
@@ -67,7 +67,7 @@ pub trait DataStore: Send {
             .set(&table_key.key, value)
             .await
     }
-    async fn table(&mut self, table: &TableID) -> Result<Box<dyn Table>, DataStoreError>;
+    async fn table(&self, table: &TableID) -> Result<Box<dyn Table>, DataStoreError>;
 }
 
 #[async_trait::async_trait]
@@ -107,7 +107,7 @@ impl FileDataStore {
 
 #[async_trait::async_trait]
 impl DataStore for FileDataStore {
-    async fn table(&mut self, table: &TableID) -> Result<Box<dyn Table>, DataStoreError> {
+    async fn table(&self, table: &TableID) -> Result<Box<dyn Table>, DataStoreError> {
         let store = FileDataStore::new(self.basedir.join(table.as_str())).await?;
         Ok(Box::new(store))
     }

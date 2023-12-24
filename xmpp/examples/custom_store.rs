@@ -30,16 +30,15 @@ impl MemoryStore {
 
 #[async_trait::async_trait]
 impl DataStore for MemoryStore {
-    async fn table(&mut self, table: &TableID) -> Result<Box<dyn Table>, DataStoreError> {
-        let mut tables = self.tables.write().await;
-        let table = if let Some(t) = tables.get(table) {
-            t.clone()
+    async fn table(&self, table_id: &TableID) -> Result<Box<dyn Table>, DataStoreError> {
+        if let Some(t) = self.tables.read().await.get(table_id) {
+            Ok(Box::new(t.clone()))
         } else {
+            let mut tables = self.tables.write().await;
             let t = MemoryTable::new();
-            tables.insert(table.clone(), t.clone());
-            t
-        };
-        Ok(Box::new(table))
+            tables.insert(table_id.clone(), t.clone());
+            Ok(Box::new(t))
+        }
     }
 }
 
