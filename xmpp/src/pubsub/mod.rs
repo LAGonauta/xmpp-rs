@@ -17,6 +17,9 @@ use tokio_xmpp::parsers::{
 #[cfg(feature = "avatars")]
 pub(crate) mod avatar;
 
+// NOTE: This function is called when:
+// - in Agent::handle_message, a message has a payload with ns::PUBSUB_EVENT
+// - called by Agent::wait_for_events when element is <message>
 pub(crate) async fn handle_event(from: &Jid, elem: Element, agent: &mut Agent) -> Vec<Event> {
     let mut events = Vec::new();
     let event = PubSubEvent::try_from(elem);
@@ -79,6 +82,9 @@ pub(crate) async fn handle_event(from: &Jid, elem: Element, agent: &mut Agent) -
     events
 }
 
+// NOTE: This function is called when:
+// - in Agent::handle_iq when IqType::Result and ns::PUBSUB is matched
+// - called by Agent::wait_for_events when element is <iq>
 pub(crate) async fn handle_iq_result(
     from: &Jid,
     elem: Element,

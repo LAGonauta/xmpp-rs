@@ -18,6 +18,10 @@ use tokio_xmpp::parsers::{
     Jid,
 };
 
+// NOTE: This function is called when:
+// - in pubsub::handle_event, a PubsubEvent::PublishedItems matches ns::AVATAR_METADATA
+// - called by Agent::handle_message, when a message has a payload with ns::PUBSUB_EVENT
+// - called by Agent::wait_for_events when element is <message>
 pub(crate) async fn handle_metadata_pubsub_event(
     from: &Jid,
     agent: &mut Agent,
@@ -78,7 +82,10 @@ fn download_avatar(from: &Jid) -> Iq {
 
 // The return value of this function will be simply pushed to a Vec in the caller function,
 // so it makes no sense to allocate a Vec here - we're lazy instead
-// NOTE: This is only called on avatars namespace
+// NOTE: This function is called when:
+// - in pubsub::handle_iq_result, ns::AVATAR_DATA is matched
+// - called by Agent::handle_iq when IqType::Result and ns::PUBSUB is matched
+// - called by Agent::wait_for_events when element is <iq>
 pub(crate) async fn handle_data_pubsub_iq<'a>(
     from: &'a Jid,
     items: &'a Items,
