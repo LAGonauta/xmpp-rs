@@ -42,6 +42,9 @@ extern crate log;
 
 mod pubsub;
 
+pub mod store;
+use store::{DataStore, FileDataStore, TableKey};
+
 pub type Error = tokio_xmpp::Error;
 
 #[derive(Debug)]
@@ -84,7 +87,7 @@ pub enum Event {
     ContactRemoved(RosterItem),
     ContactChanged(RosterItem),
     #[cfg(feature = "avatars")]
-    AvatarRetrieved(Jid, String),
+    AvatarRetrieved(Jid, TableKey),
     ChatMessage(Id, BareJid, Body),
     JoinRoom(BareJid, bookmarks2::Conference),
     LeaveRoom(BareJid),
@@ -108,6 +111,7 @@ pub struct ClientBuilder<'a> {
     disco: (ClientType, String),
     features: Vec<ClientFeature>,
     resource: Option<String>,
+    store: Option<Box<dyn DataStore>>,
 }
 
 impl ClientBuilder<'_> {
@@ -121,6 +125,7 @@ impl ClientBuilder<'_> {
             disco: (ClientType::default(), String::from("tokio-xmpp")),
             features: vec![],
             resource: None,
+            store: None,
         }
     }
 
@@ -147,6 +152,11 @@ impl ClientBuilder<'_> {
 
     pub fn set_lang(mut self, lang: Vec<String>) -> Self {
         self.lang = lang;
+        self
+    }
+
+    pub fn set_store(mut self, store: impl DataStore + 'static) -> Self {
+        self.store = Some(Box::new(store));
         self
     }
 
@@ -180,7 +190,7 @@ impl ClientBuilder<'_> {
         }
     }
 
-    pub fn build(self) -> Agent {
+    pub async fn build(self) -> Agent {
         let jid: Jid = if let Some(resource) = &self.resource {
             self.jid.with_resource_str(resource).unwrap().into()
         } else {
@@ -188,13 +198,22 @@ impl ClientBuilder<'_> {
         };
 
         let client = TokioXmppClient::new(jid, self.password);
-        self.build_impl(client)
+        self.build_impl(client).await
     }
 
     // This function is meant to be used for testing build
-    pub(crate) fn build_impl(self, client: TokioXmppClient) -> Agent {
+    pub(crate) async fn build_impl(mut self, client: TokioXmppClient) -> Agent {
         let disco = self.make_disco();
         let node = self.website;
+
+        if self.store.is_none() {
+            // Setup default DataStore by using the client name
+            let (_, client_name) = &self.disco;
+            // TODO: error handling
+            self.store = Some(Box::new(
+                FileDataStore::from_standards(client_name).await.unwrap(),
+            ));
+        }
 
         Agent {
             client,
@@ -204,6 +223,8 @@ impl ClientBuilder<'_> {
             node,
             uploads: Vec::new(),
             awaiting_disco_bookmarks_type: false,
+            // Safe unwrap because we checked the None case earlier
+            store: self.store.unwrap(),
         }
     }
 }
@@ -216,6 +237,7 @@ pub struct Agent {
     node: String,
     uploads: Vec<(String, Jid, PathBuf)>,
     awaiting_disco_bookmarks_type: bool,
+    store: Box<dyn DataStore>,
 }
 
 impl Agent {
@@ -387,7 +409,7 @@ impl Agent {
                     events.push(Event::ContactAdded(item));
                 }
             } else if payload.is("pubsub", ns::PUBSUB) {
-                let new_events = pubsub::handle_iq_result(&from, payload);
+                let new_events = pubsub::handle_iq_result(&from, payload, self).await;
                 events.extend(new_events);
             } else if payload.is("slot", ns::HTTP_UPLOAD) {
                 let new_events = handle_upload_result(&from, iq.id, payload, self).await;
@@ -746,7 +768,7 @@ mod tests {
         #[cfg(feature = "avatars")]
         let client_builder = client_builder.enable_feature(ClientFeature::Avatars);
 
-        let mut agent: Agent = client_builder.build_impl(client);
+        let mut agent: Agent = client_builder.build_impl(client).await;
 
         while let Some(events) = agent.wait_for_events().await {
             assert!(match events[0] {
