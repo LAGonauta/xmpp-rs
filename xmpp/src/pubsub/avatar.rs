@@ -92,13 +92,19 @@ pub(crate) async fn handle_data_pubsub_iq<'a>(
             (Some(id), Some(payload)) => {
                 let data = Data::try_from(payload.clone()).unwrap();
 
-                // Try to save. We have None if there is a hash mismatch
+                // Try to save. We have Ok(Err(hash)) if hashes don't match
                 // TODO: error handling
-                if let Some(table_key) = try_save_avatar(agent, &from, id.0.clone(), &data.data)
-                    .await
-                    .unwrap()
-                {
-                    events.push(Event::AvatarRetrieved(from.clone(), table_key));
+                match try_save_avatar(agent, &id.0, &data.data).await.unwrap() {
+                    Ok(table_key) => {
+                        events.push(Event::AvatarRetrieved(from.clone(), table_key));
+                    }
+                    Err(actual_hash) => {
+                        // Hash mismatch
+                        warn!(
+                            "Received avatar id {} from {} with wrong SHA1 hash: {}",
+                            &id.0, &from, actual_hash
+                        );
+                    }
                 }
             }
             _ => {}
@@ -110,29 +116,25 @@ pub(crate) async fn handle_data_pubsub_iq<'a>(
 
 /// Try save a received avatar to the DataStore
 ///
-/// Does nothing if the hash does not match the id
+/// Returns outer DataStoreError if the store call failed
+/// Returns inner String with actual hash if data does not match `sha1_hash`
+/// Returns Ok(Ok(TableKey)) when successful.
 pub async fn try_save_avatar(
     agent: &mut Agent,
-    from: &Jid,
-    id: String,
+    sha1_hash: &str,
     data: &[u8],
-) -> Result<Option<TableKey>, DataStoreError> {
+) -> Result<Result<TableKey, String>, DataStoreError> {
     let mut hasher = Sha1::new();
     hasher.update(data);
     let hasher = hasher.finalize();
-    // let data_hash = Digest::digest(hasher).to_string();
     let data_hash = format!("{:x}", hasher);
 
-    if id != data_hash {
-        warn!(
-            "Received avatar id {} from {} with wrong SHA1 hash: {}",
-            id, from, data_hash
-        );
-        return Ok(None);
+    if sha1_hash != data_hash {
+        return Ok(Err(data_hash));
     }
 
-    let table_key = TableKey::new(TableID::Avatar, id.to_string());
+    let table_key = TableKey::new(TableID::Avatar, sha1_hash.to_string());
     agent.store.set_in_table(&table_key, data).await?;
 
-    Ok(Some(table_key))
+    Ok(Ok(table_key))
 }
