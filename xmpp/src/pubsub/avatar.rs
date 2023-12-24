@@ -36,7 +36,7 @@ pub(crate) async fn handle_metadata_pubsub_event(
                             .table(&TableID::Avatar)
                             .await
                             .expect("Failed to open avatar table");
-                        let avatar_id = &*info.id.to_hex();
+                        let avatar_id = info.id.to_hex();
                         // Check if entry exists
                         if let Ok(true) = avatar_store.has(&avatar_id).await {
                             if let Ok(file_length) = avatar_store.len(&avatar_id).await {
