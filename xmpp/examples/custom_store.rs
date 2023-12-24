@@ -12,12 +12,13 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 use tokio_xmpp::parsers::{message::MessageType, BareJid, Jid};
 use xmpp::{
-    ClientBuilder, ClientFeature, ClientType, DataStore, DataStoreError, Event, Table, TableID,
+    store::{DataStore, DataStoreError, DataStoreTable, Table},
+    ClientBuilder, ClientFeature, ClientType, Event,
 };
 
 #[derive(Clone, Debug)]
 struct MemoryStore {
-    tables: Arc<RwLock<HashMap<TableID, MemoryTable>>>,
+    tables: Arc<RwLock<HashMap<Table, MemoryTable>>>,
 }
 
 impl MemoryStore {
@@ -30,7 +31,7 @@ impl MemoryStore {
 
 #[async_trait::async_trait]
 impl DataStore for MemoryStore {
-    async fn table(&self, table_id: &TableID) -> Result<Box<dyn Table>, DataStoreError> {
+    async fn table(&self, table_id: &Table) -> Result<Box<dyn DataStoreTable>, DataStoreError> {
         if let Some(t) = self.tables.read().await.get(table_id) {
             Ok(Box::new(t.clone()))
         } else {
@@ -56,7 +57,7 @@ impl MemoryTable {
 }
 
 #[async_trait::async_trait]
-impl Table for MemoryTable {
+impl DataStoreTable for MemoryTable {
     async fn has(&self, key: &str) -> Result<bool, DataStoreError> {
         Ok(self.entries.read().await.contains_key(key))
     }
