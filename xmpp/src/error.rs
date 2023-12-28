@@ -12,7 +12,10 @@ use crate::Element;
 /// - `error_text`: The error text to include in the <bad-request/> stanza.
 pub fn mk_bad_request_stanza(original: &Message, error_text: String) -> Element {
     let mut e = Iq::from_error(
-        original.id.clone(),
+        // TODO: Not quite sure what to do if the id is missing entirely.
+        // Should this be optional on the parser instead, since we're
+        // likely dealing with malformed messages?
+        original.id.clone().unwrap_or("".to_string()),
         StanzaError::new(
             ErrorType::Modify,
             DefinedCondition::BadRequest,
@@ -22,7 +25,7 @@ pub fn mk_bad_request_stanza(original: &Message, error_text: String) -> Element 
     );
 
     if let Some(from) = &original.from {
-        e = e.from(from.clone());
+        e = e.with_from(from.clone())
     }
 
     e.into()

@@ -7,9 +7,7 @@
 #![deny(bare_trait_objects)]
 
 use crate::error::mk_bad_request_stanza;
-use crate::interpret_message_type::{
-    infer_incoming_message_context, InferredMessageContext, MessageContextInferError,
-};
+use crate::interpret_message_type::{infer_incoming_message_context, InferredMessageContext};
 use futures::stream::StreamExt;
 use reqwest::{
     header::HeaderMap as ReqwestHeaderMap, Body as ReqwestBody, Client as ReqwestClient,
@@ -504,7 +502,6 @@ impl Agent {
     }
 
     async fn handle_message(&mut self, message: Message) -> Vec<Event> {
-
         // Allocate an empty vector to store the events.
         let mut events = vec![];
 
@@ -515,7 +512,13 @@ impl Agent {
                 // If the message has no 'from' attribute, then it is malformed.
                 // Send a <bad-request/> error to the sender and return an empty list of events.
                 self.client
-                    .send_stanza(mk_bad_request_stanza(&message, "Message has no 'from' attribute.".to_string()).into())
+                    .send_stanza(
+                        mk_bad_request_stanza(
+                            &message,
+                            "Message has no 'from' attribute.".to_string(),
+                        )
+                        .into(),
+                    )
                     .await
                     .unwrap();
                 return events;

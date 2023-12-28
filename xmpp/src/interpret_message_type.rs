@@ -58,9 +58,22 @@ pub fn infer_incoming_message_context(
             }
         }
         // If it's a GroupChat message, it's a public Muc message
-        (MessageType::Groupchat, jid) => InferredMessageContext::MucPublic {
-            in_room: jid.to_bare(),
-        },
+        (MessageType::Groupchat, jid) => {
+            // Unpack the JID
+            match jid {
+                Jid::Bare(jid) => {
+                    // If it's a bare JID, it's a public MUC message
+                    InferredMessageContext::MucPublic {
+                        in_room: jid.clone(),
+                    }
+                }
+                Jid::Full(_) => {
+                    // A Groupchat message sent to a full JID; this is explicitly
+                    // forbidden by XEP-0045 and thus an error
+                    return Err(MessageContextInferError::GroupchatToFulljid);
+                }
+            }
+        }
         // If it's a Chat/Normal message originating from a full JID...
         (MessageType::Chat | MessageType::Normal, Jid::Full(jid)) => {
             // Check if the payloads include <x xmlns='http://jabber.org/protocol/muc#user' />
