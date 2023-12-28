@@ -41,6 +41,7 @@ pub use tokio_xmpp::{BareJid, Element, FullJid, Jid};
 extern crate log;
 
 mod pubsub;
+mod interpret_message_type;
 
 pub type Error = tokio_xmpp::Error;
 
@@ -723,6 +724,8 @@ async fn handle_upload_result(
 
     return vec![];
 }
+
+
 
 #[cfg(test)]
 mod tests {
