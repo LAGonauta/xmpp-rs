@@ -6,6 +6,10 @@
 
 #![deny(bare_trait_objects)]
 
+use crate::error::mk_bad_request_stanza;
+use crate::interpret_message_type::{
+    infer_incoming_message_context, InferredMessageContext, MessageContextInferError,
+};
 use futures::stream::StreamExt;
 use reqwest::{
     header::HeaderMap as ReqwestHeaderMap, Body as ReqwestBody, Client as ReqwestClient,
@@ -37,11 +41,13 @@ use tokio_xmpp::parsers::{
 };
 use tokio_xmpp::{AsyncClient as TokioXmppClient, Event as TokioXmppEvent};
 pub use tokio_xmpp::{BareJid, Element, FullJid, Jid};
+
 #[macro_use]
 extern crate log;
 
-mod pubsub;
+mod error;
 mod interpret_message_type;
+mod pubsub;
 
 pub type Error = tokio_xmpp::Error;
 
@@ -498,59 +504,83 @@ impl Agent {
     }
 
     async fn handle_message(&mut self, message: Message) -> Vec<Event> {
+
+        // Allocate an empty vector to store the events.
         let mut events = vec![];
-        let from = message.from.clone().unwrap();
+
+        // Extract the JID of the sender (i.e. the one who sent the message).
+        let from = match message.from.clone() {
+            Some(from) => from,
+            None => {
+                // If the message has no 'from' attribute, then it is malformed.
+                // Send a <bad-request/> error to the sender and return an empty list of events.
+                self.client
+                    .send_stanza(mk_bad_request_stanza(&message, "Message has no 'from' attribute.".to_string()).into())
+                    .await
+                    .unwrap();
+                return events;
+            }
+        };
+
+        // Extract the list of languages that the client prefers.
         let langs: Vec<&str> = self.lang.iter().map(String::as_str).collect();
-        match message.get_best_body(langs) {
-            Some((_lang, body)) => match message.type_ {
-                MessageType::Groupchat => {
-                    let event = match from.clone() {
-                        Jid::Full(full) => Event::RoomMessage(
+
+        // Extract the message body, if any, preferring the best language.
+        if let Some((_lang, body)) = message.get_best_body(langs) {
+            // Infer the context of the message (MUC, private, direct, etc.).
+            match infer_incoming_message_context(&message) {
+                // Direct message => emit a ChatMessage event.
+                Ok(InferredMessageContext::Direct { .. }) => events.push(Event::ChatMessage(
+                    message.id.clone(),
+                    from.to_bare(),
+                    body.clone(),
+                )),
+                // MUC message => emit a RoomMessage or ServiceMessage event.
+                Ok(InferredMessageContext::MucPublic { in_room }) => {
+                    match message
+                        .from
+                        .as_ref()
+                        .expect("Message without from attribute")
+                    {
+                        // If the message is from a full JID, then it's a RoomMessage.
+                        Jid::Full(full) => events.push(Event::RoomMessage(
                             message.id.clone(),
-                            from.to_bare(),
+                            in_room.clone(),
                             full.resource_str().to_owned(),
                             body.clone(),
-                        ),
-                        Jid::Bare(bare) => {
-                            Event::ServiceMessage(message.id.clone(), bare, body.clone())
-                        }
-                    };
-                    events.push(event)
-                }
-                MessageType::Chat | MessageType::Normal => {
-                    let mut found_special_message = false;
-
-                    for payload in &message.payloads {
-                        if let Ok(_) = MucUser::try_from(payload.clone()) {
-                            let event = match from.clone() {
-                                Jid::Bare(bare) => {
-                                    // TODO: Can a service message be of type Chat/Normal and not Groupchat?
-                                    warn!("Received misformed MessageType::Chat in muc#user namespace from a bare JID.");
-                                    Event::ServiceMessage(message.id.clone(), bare, body.clone())
-                                }
-                                Jid::Full(full) => Event::RoomPrivateMessage(
-                                    message.id.clone(),
-                                    full.to_bare(),
-                                    full.resource_str().to_owned(),
-                                    body.clone(),
-                                ),
-                            };
-
-                            found_special_message = true;
-                            events.push(event);
-                        }
-                    }
-
-                    if !found_special_message {
-                        let event =
-                            Event::ChatMessage(message.id.clone(), from.to_bare(), body.clone());
-                        events.push(event)
+                        )),
+                        // Otherwise, the room itself sent the message, so it's a ServiceMessage.
+                        Jid::Bare(room_jid) => events.push(Event::ServiceMessage(
+                            message.id.clone(),
+                            room_jid.clone(),
+                            body.clone(),
+                        )),
                     }
                 }
-                _ => (),
-            },
-            None => (),
+                // MUC private message => emit a RoomPrivateMessage event.
+                Ok(InferredMessageContext::MucPrivate {
+                    in_room,
+                    with_member,
+                }) => events.push(Event::RoomPrivateMessage(
+                    message.id.clone(),
+                    in_room.clone(),
+                    with_member.clone(),
+                    body.clone(),
+                )),
+                // Unknown context (with known error) => send a <bad-request/> error to the sender.
+                Err(e) => {
+                    error!("Failed to infer message type: {}", &e);
+
+                    // Send a <bad-request/> error to the sender.
+                    self.client
+                        .send_stanza(mk_bad_request_stanza(&message, e.to_string()).into())
+                        .await
+                        .unwrap();
+                }
+            }
         }
+
+        // Search through the payloads for additional information.
         for child in message.payloads {
             if child.is("event", ns::PUBSUB_EVENT) {
                 let new_events = pubsub::handle_event(&from, child, self).await;
@@ -724,8 +754,6 @@ async fn handle_upload_result(
 
     return vec![];
 }
-
-
 
 #[cfg(test)]
 mod tests {
