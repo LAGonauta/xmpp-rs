@@ -22,8 +22,6 @@ pub enum InferredMessageContext {
 pub enum MessageContextInferError {
     /// The message has no 'from' attribute.
     NoFromAttribute,
-    /// The message is a groupchat message sent to a full JID.
-    GroupchatToFulljid,
 }
 
 impl Display for MessageContextInferError {
@@ -31,9 +29,6 @@ impl Display for MessageContextInferError {
         match self {
             MessageContextInferError::NoFromAttribute => {
                 write!(f, "Message has no 'from' attribute")
-            }
-            MessageContextInferError::GroupchatToFulljid => {
-                write!(f, "Groupchat message sent to a full JID")
             }
         }
     }
@@ -60,18 +55,8 @@ pub fn infer_incoming_message_context(
         // If it's a GroupChat message, it's a public Muc message
         (MessageType::Groupchat, jid) => {
             // Unpack the JID
-            match jid {
-                Jid::Bare(jid) => {
-                    // If it's a bare JID, it's a public MUC message
-                    InferredMessageContext::MucPublic {
-                        in_room: jid.clone(),
-                    }
-                }
-                Jid::Full(_) => {
-                    // A Groupchat message sent to a full JID; this is explicitly
-                    // forbidden by XEP-0045 and thus an error
-                    return Err(MessageContextInferError::GroupchatToFulljid);
-                }
+            InferredMessageContext::MucPublic {
+                in_room: jid.to_bare(),
             }
         }
         // If it's a Chat/Normal message originating from a full JID...
@@ -187,24 +172,6 @@ mod tests {
             Ok(InferredMessageContext::Direct {
                 with_other: BareJid::from_str("juliet@example.com").unwrap(),
             })
-        );
-    }
-
-    fn test_wrong_type() {
-        // From https://xmpp.org/extensions/xep-0045.html#example-48
-        let message = r#"<message
-    from='wiccarocks@shakespeare.lit/laptop'
-    id='bx71f29k'
-    to='coven@chat.shakespeare.lit/firstwitch'
-    type='groupchat'>
-  <body>I'll give thee a wind.</body>
-</message>"#;
-
-        let message = Message::try_from(Element::from_str(message).unwrap()).unwrap();
-
-        assert_eq!(
-            infer_incoming_message_context(&message),
-            Err(MessageContextInferError::GroupchatToFulljid)
         );
     }
 }
