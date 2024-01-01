@@ -28,6 +28,24 @@ pub struct Agent<C: ServerConnector> {
 }
 
 impl<C: ServerConnector> Agent<C> {
+    async fn new(
+        client: TokioXmppClient,
+        default_nick: String,
+        lang: String,
+        diso: DiscoInfoResult,
+        node: String,
+    ) -> Agent {
+        Agent {
+            client,
+            default_nick: Arc::new(RwLock::new(default_nick)),
+            lang: Arc::new(lang),
+            disco,
+            node,
+            uploads: Vec::new(),
+            awaiting_disco_bookmarks_type: false,
+        }
+    }
+
     pub async fn disconnect(&mut self) -> Result<(), Error> {
         self.client.send_end().await
     }
