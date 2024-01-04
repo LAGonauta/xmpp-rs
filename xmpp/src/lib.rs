@@ -25,6 +25,8 @@ pub mod presence;
 pub mod pubsub;
 pub mod upload;
 
+pub mod avatar_store;
+
 // Module re-exports
 pub use agent::Agent;
 pub use builder::{ClientBuilder, ClientType};

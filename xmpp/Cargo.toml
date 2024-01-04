@@ -22,6 +22,8 @@ reqwest = { version = "0.11.8", features = ["stream"] }
 tokio-util = { version = "0.7", features = ["codec"] }
 # same repository dependencies
 tokio-xmpp = { version = "3.4", path = "../tokio-xmpp", default-features = false }
+# For avatar file store.
+directories = "5.0.1"
 
 [dev-dependencies]
 env_logger = { version = "0.10", default-features = false, features = ["auto-color", "humantime"] }
