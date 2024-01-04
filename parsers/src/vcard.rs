@@ -99,7 +99,7 @@ mod tests {
     use super::*;
     use crate::Element;
     use crate::ns;
-    use base64::{encode, Engine};
+    use base64::Engine;
 
     #[test]
     fn test_vcard() {
