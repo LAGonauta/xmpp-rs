@@ -11,11 +11,11 @@
 //! For vCard updates defined in [XEP-0153](https://xmpp.org/extensions/xep-0153.html),
 //! see [`vcard_update`][crate::vcard_update] module.
 
-use minidom::Element;
-use crate::{Error, ns};
 use crate::iq::{IqGetPayload, IqResultPayload, IqSetPayload};
-use crate::util::helpers::PlainText;
 use crate::util::helpers::Base64;
+use crate::util::helpers::PlainText;
+use crate::{ns, Error};
+use minidom::Element;
 
 generate_element!(
     /// A photo element.
@@ -59,28 +59,26 @@ impl TryFrom<Element> for VCard {
     type Error = crate::util::error::Error;
 
     fn try_from(value: Element) -> Result<Self, Self::Error> {
-
         // Check that the root element is <vCard>
         if !value.is("vCard", ns::VCARD) {
-            return Err(Error::ParseError("Root element is not <vCard xmlns='vcard-temp'>"));
+            return Err(Error::ParseError(
+                "Root element is not <vCard xmlns='vcard-temp'>",
+            ));
         }
 
         // Parse the <PHOTO> element, if any.
-        let photo = value.get_child("PHOTO", ns::VCARD)
+        let photo = value
+            .get_child("PHOTO", ns::VCARD)
             .map(|photo| Photo::try_from(photo.clone()))
             .transpose()?;
 
         // Return the result.
-        Ok(VCard {
-            photo,
-        })
-
+        Ok(VCard { photo })
     }
 }
 
 impl Into<Element> for VCard {
     fn into(self) -> Element {
-
         let mut builder = Element::builder("vCard", ns::VCARD);
 
         if let Some(photo) = self.photo {
@@ -97,22 +95,22 @@ impl IqResultPayload for VCard {}
 
 #[cfg(test)]
 mod tests {
-    use std::str::FromStr;
     use super::*;
-    use crate::Element;
     use crate::ns;
+    use crate::Element;
     use base64::Engine;
     use base64::Engine;
+    use std::str::FromStr;
     use std::str::FromStr;
 
     #[test]
     fn test_vcard() {
-
         // Generate some bytes:
         let bytes = (0..128).map(|i| i as u8).collect::<Vec<u8>>();
 
         // Test xml stolen from https://xmpp.org/extensions/xep-0153.html#example-5
-        let test_vcard = format!(r"<vCard xmlns='vcard-temp'>
+        let test_vcard = format!(
+            r"<vCard xmlns='vcard-temp'>
     <BDAY>1476-06-09</BDAY>
     <ADR>
       <CTRY>Italy</CTRY>
@@ -126,7 +124,9 @@ mod tests {
       <TYPE>image/jpeg</TYPE>
       <BINVAL>{}</BINVAL>
     </PHOTO>
-  </vCard>", base64::prelude::BASE64_STANDARD.encode(&bytes));
+  </vCard>",
+            base64::prelude::BASE64_STANDARD.encode(&bytes)
+        );
 
         let test_vcard = Element::from_str(&test_vcard).expect("Failed to parse XML");
         let test_vcard = VCard::try_from(test_vcard).expect("Failed to parse vCard");
@@ -135,6 +135,5 @@ mod tests {
 
         assert_eq!(photo.type_.data, Some("image/jpeg".to_string()));
         assert_eq!(photo.binval.data, bytes);
-
     }
 }
