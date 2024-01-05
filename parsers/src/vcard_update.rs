@@ -55,9 +55,6 @@ mod tests {
         // Convert to lowercase hex:
         let hex_bytes = Hex::encode(&photo.data).expect("Failed to encode to hex");
 
-        assert_eq!(
-            hex_bytes,
-            "01b87fcd030b72895ff8e88db57ec525450f000d"
-        );
+        assert_eq!(hex_bytes, "01b87fcd030b72895ff8e88db57ec525450f000d");
     }
 }
