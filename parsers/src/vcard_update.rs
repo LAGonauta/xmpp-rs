@@ -14,7 +14,7 @@
 //! For [XEP-0054](https://xmpp.org/extensions/xep-0054.html) vCard support,
 //! see [`vcard`][crate::vcard] module.
 
-use crate::util::helpers::PlainText;
+use crate::util::helpers::Hex;
 
 generate_element!(
     /// The presence payload for an avatar VCard update
@@ -30,7 +30,7 @@ generate_element!(
     Photo, "photo", VCARD_UPDATE,
     text: (
         /// The SHA1 hash of the avatar. Empty when there is no photo.
-        data: PlainText<Option<String>>
+        data: Hex<Vec<u8>>
     )
 );
 
@@ -52,9 +52,12 @@ mod tests {
 
         let photo = test_vcard.photo.expect("No photo found");
 
+        // Convert to lowercase hex:
+        let hex_bytes = Hex::encode(&photo.data).expect("Failed to encode to hex");
+
         assert_eq!(
-            photo.data,
-            Some("01b87fcd030b72895ff8e88db57ec525450f000d".to_string())
+            hex_bytes,
+            "01b87fcd030b72895ff8e88db57ec525450f000d"
         );
     }
 }
