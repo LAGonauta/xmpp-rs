@@ -99,8 +99,6 @@ mod tests {
     use crate::ns;
     use crate::Element;
     use base64::Engine;
-    use base64::Engine;
-    use std::str::FromStr;
     use std::str::FromStr;
 
     #[test]
