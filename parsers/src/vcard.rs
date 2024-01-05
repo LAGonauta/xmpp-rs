@@ -13,7 +13,7 @@
 
 use crate::iq::{IqGetPayload, IqResultPayload, IqSetPayload};
 use crate::util::helpers::Base64;
-use crate::util::helpers::PlainText;
+use crate::util::helpers::Text;
 use crate::{ns, Error};
 use minidom::Element;
 
@@ -29,14 +29,12 @@ generate_element!(
     ]
 );
 
-// Actually, the spec says that the type SHOULD be one of "image/jpeg", "image/gif" or "image/png".
-// Can we use an enum here?
 generate_element!(
     /// The type of the photo.
     Type, "TYPE", VCARD,
     text: (
-        /// The type as a plain text string; SHOULD be one of "image/jpeg", "image/gif" or "image/png".
-        data: PlainText<Option<String>>
+        /// The type as a plain text string; at least "image/jpeg", "image/gif" or "image/png" SHOULD be supported.
+        data: Text<String>
     )
 );
 
@@ -96,7 +94,6 @@ impl IqResultPayload for VCard {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ns;
     use crate::Element;
     use base64::Engine;
     use std::str::FromStr;
@@ -104,7 +101,7 @@ mod tests {
     #[test]
     fn test_vcard() {
         // Generate some bytes:
-        let bytes = (0..128).map(|i| i as u8).collect::<Vec<u8>>();
+        let bytes = (0u8..128).collect::<Vec<u8>>();
 
         // Test xml stolen from https://xmpp.org/extensions/xep-0153.html#example-5
         let test_vcard = format!(
@@ -131,7 +128,7 @@ mod tests {
 
         let photo = test_vcard.photo.expect("No photo found");
 
-        assert_eq!(photo.type_.data, Some("image/jpeg".to_string()));
+        assert_eq!(photo.type_.data, "image/jpeg".to_string());
         assert_eq!(photo.binval.data, bytes);
     }
 }
