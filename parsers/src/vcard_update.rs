@@ -21,13 +21,13 @@ generate_element!(
     VCardUpdate, "x", VCARD_UPDATE,
     children: [
         /// The photo element. Is empty if "a client is not yet ready to advertise an image".
-        photo: Option<Photo> = ("PHOTO", VCARD_UPDATE) => Photo,
+        photo: Option<Photo> = ("photo", VCARD_UPDATE) => Photo,
     ]
 );
 
 generate_element!(
     /// The photo element containing the avatar metadata
-    Photo, "PHOTO", VCARD_UPDATE,
+    Photo, "photo", VCARD_UPDATE,
     text: (
         /// The SHA1 hash of the avatar. Empty when there is no photo.
         data: PlainText<Option<String>>
@@ -42,9 +42,9 @@ mod tests {
 
     #[test]
     fn test_vcard_update() {
-        // Test xml stolen from https://xmpp.org/extensions/xep-0153.html#example-5
+        // Test xml stolen from https://xmpp.org/extensions/xep-0153.html#example-3
         let test_vcard = r"<x xmlns='vcard-temp:x:update'>
-    <PHOTO>01b87fcd030b72895ff8e88db57ec525450f000d</PHOTO>
+    <photo>01b87fcd030b72895ff8e88db57ec525450f000d</photo>
   </x>";
 
         let test_vcard = Element::from_str(&test_vcard).expect("Failed to parse XML");
