@@ -219,7 +219,7 @@
             <xmpp:status>partial</xmpp:status>
             <xmpp:version>1.1</xmpp:version>
             <xmpp:since>NEXT</xmpp:since>
-            <xmpp:note>Only PHOTO is supported.</xmpp:note>
+            <xmpp:note>There is no support for publishing avatar yet.</xmpp:note>
         </xmpp:SupportedXep>
     </implements>
     <implements>
