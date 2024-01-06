@@ -17,7 +17,7 @@ use crate::avatar_store::AvatarStoreBackend;
 use crate::{Agent, RoomNick};
 
 pub async fn send_room_private_message<AS: AvatarStoreBackend, C: ServerConnector>(
-    agent: &mut Agent<AS,C>,
+    agent: &mut Agent<AS, C>,
     room: BareJid,
     recipient: RoomNick,
     lang: &str,

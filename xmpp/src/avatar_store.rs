@@ -14,7 +14,7 @@ pub struct AvatarStore<Backend: AvatarStoreBackend> {
     /// The Key type is also defined by the backend.
     pub(crate) backend: Backend,
     /// The expected hashes for avatars.
-    expected_hashes: HashMap<Jid, [u8;20]>,
+    expected_hashes: HashMap<Jid, [u8; 20]>,
 }
 
 /// The result of checking a hash.
@@ -51,7 +51,7 @@ impl<Backend: AvatarStoreBackend> AvatarStore<Backend> {
     ///
     /// Due to the way vCard Avatars works, we will know the hash before
     /// we ask the server to send us the avatar.
-    pub fn set_expected_hash(&mut self, jid: Jid, hash: [u8;20]) {
+    pub fn set_expected_hash(&mut self, jid: Jid, hash: [u8; 20]) {
         self.expected_hashes.insert(jid, hash);
     }
 

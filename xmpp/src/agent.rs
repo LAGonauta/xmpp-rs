@@ -26,7 +26,7 @@ pub struct Agent<AS: AvatarStoreBackend, C: ServerConnector> {
     pub(crate) avatar_store: Option<AvatarStore<AS>>,
 }
 
-impl<AS: AvatarStoreBackend, C: ServerConnector> Agent<AS,C> {
+impl<AS: AvatarStoreBackend, C: ServerConnector> Agent<AS, C> {
     pub async fn disconnect(&mut self) -> Result<(), Error> {
         self.client.send_end().await
     }

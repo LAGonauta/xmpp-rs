@@ -24,7 +24,7 @@ use tokio_xmpp::parsers::{
 
 pub(crate) async fn handle_metadata_pubsub_event<AS: AvatarStoreBackend, C: ServerConnector>(
     from: &Jid,
-    agent: &mut Agent<AS,C>,
+    agent: &mut Agent<AS, C>,
     items: Vec<Item>,
 ) -> Vec<Event<AS::Key>> {
     let mut events = Vec::new();

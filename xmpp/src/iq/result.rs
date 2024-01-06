@@ -14,7 +14,7 @@ use crate::avatar_store::AvatarStoreBackend;
 use crate::{disco, pubsub, upload, vcard, Agent, Event};
 
 pub async fn handle_iq_result<AS: AvatarStoreBackend, C: ServerConnector>(
-    agent: &mut Agent<AS,C>,
+    agent: &mut Agent<AS, C>,
     events: &mut Vec<Event<AS::Key>>,
     from: Jid,
     _to: Option<Jid>,

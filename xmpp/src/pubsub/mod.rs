@@ -25,7 +25,7 @@ pub(crate) mod avatar;
 pub(crate) async fn handle_event<AS: AvatarStoreBackend, C: ServerConnector>(
     from: &Jid,
     elem: Element,
-    agent: &mut Agent<AS,C>,
+    agent: &mut Agent<AS, C>,
 ) -> Vec<Event<AS::Key>> {
     let mut events = Vec::new();
     let event = PubSubEvent::try_from(elem);

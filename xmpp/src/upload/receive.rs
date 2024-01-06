@@ -23,7 +23,7 @@ pub async fn handle_upload_result<AS: AvatarStoreBackend, C: ServerConnector>(
     from: &Jid,
     iqid: String,
     elem: Element,
-    agent: &mut Agent<AS,C>,
+    agent: &mut Agent<AS, C>,
 ) -> impl IntoIterator<Item = Event<AS::Key>> {
     let mut res: Option<(usize, PathBuf)> = None;
 

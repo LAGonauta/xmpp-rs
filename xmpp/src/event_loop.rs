@@ -22,7 +22,9 @@ use crate::{iq, message, presence, Agent, Event};
 ///
 /// - `Some(events)` if there are new events; multiple may be returned at once.
 /// - `None` if the underlying stream is closed.
-pub async fn wait_for_events<AS: AvatarStoreBackend, C: ServerConnector>(agent: &mut Agent<AS,C>) -> Option<Vec<Event<AS::Key>>> {
+pub async fn wait_for_events<AS: AvatarStoreBackend, C: ServerConnector>(
+    agent: &mut Agent<AS, C>,
+) -> Option<Vec<Event<AS::Key>>> {
     if let Some(event) = agent.client.next().await {
         let mut events = Vec::new();
 

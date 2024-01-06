@@ -11,7 +11,7 @@ use crate::avatar_store::AvatarStoreBackend;
 use crate::{delay::StanzaTimeInfo, Agent, Event};
 
 pub async fn handle_message_group_chat<AS: AvatarStoreBackend, C: ServerConnector>(
-    agent: &mut Agent<AS,C>,
+    agent: &mut Agent<AS, C>,
     events: &mut Vec<Event<AS::Key>>,
     from: Jid,
     message: &Message,

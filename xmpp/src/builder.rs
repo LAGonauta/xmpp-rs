@@ -163,7 +163,7 @@ impl<'a, AS: AvatarStoreBackend, C: ServerConnector> ClientBuilder<'a, AS, C> {
         }
     }
 
-    pub fn build(self) -> Agent<AS,C> {
+    pub fn build(self) -> Agent<AS, C> {
         let jid: Jid = if let Some(resource) = &self.resource {
             self.jid.with_resource_str(resource).unwrap().into()
         } else {
@@ -180,7 +180,7 @@ impl<'a, AS: AvatarStoreBackend, C: ServerConnector> ClientBuilder<'a, AS, C> {
     }
 
     // This function is meant to be used for testing build
-    pub(crate) fn build_impl(self, client: TokioXmppClient<C>) -> Agent<AS,C> {
+    pub(crate) fn build_impl(self, client: TokioXmppClient<C>) -> Agent<AS, C> {
         let disco = self.make_disco();
         let node = self.website;
 

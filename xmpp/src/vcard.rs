@@ -1,10 +1,10 @@
-use tokio_xmpp::connect::ServerConnector;
 use crate::avatar_store::{AvatarStoreBackend, CacheStatus, StoreResult};
 use crate::parsers::iq::Iq;
 use crate::parsers::vcard::VCard;
 use crate::parsers::vcard_update::VCardUpdate;
 use crate::Event;
 use crate::{Agent, BareJid, Element, Jid};
+use tokio_xmpp::connect::ServerConnector;
 
 /// Handle an incoming vCard
 pub async fn handle_vcard<AS: AvatarStoreBackend, C: ServerConnector>(
@@ -114,7 +114,10 @@ pub async fn handle_vcard_update<AS: AvatarStoreBackend, C: ServerConnector>(
                 .with_from(agent.client.bound_jid().unwrap().clone());
 
             // TODO: we shoud validate the hash length.
-            store.set_expected_hash(from.clone().into(), hash.try_into().expect("Wrong length of SHA1."));
+            store.set_expected_hash(
+                from.clone().into(),
+                hash.try_into().expect("Wrong length of SHA1."),
+            );
 
             if let Err(e) = agent.client.send_stanza(iq.into()).await {
                 error!("Error while sending Iq stanza: {}", e);

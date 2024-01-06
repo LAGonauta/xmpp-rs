@@ -14,7 +14,10 @@ pub mod get;
 pub mod result;
 pub mod set;
 
-pub async fn handle_iq<AS: AvatarStoreBackend, C: ServerConnector>(agent: &mut Agent<AS,C>, iq: Iq) -> Vec<Event<AS::Key>> {
+pub async fn handle_iq<AS: AvatarStoreBackend, C: ServerConnector>(
+    agent: &mut Agent<AS, C>,
+    iq: Iq,
+) -> Vec<Event<AS::Key>> {
     let mut events = vec![];
     let from = iq
         .from

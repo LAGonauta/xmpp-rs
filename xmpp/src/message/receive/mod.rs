@@ -17,7 +17,7 @@ pub mod chat;
 pub mod group_chat;
 
 pub async fn handle_message<AS: AvatarStoreBackend, C: ServerConnector>(
-    agent: &mut Agent<AS,C>,
+    agent: &mut Agent<AS, C>,
     message: Message,
 ) -> Vec<Event<AS::Key>> {
     let mut events = vec![];

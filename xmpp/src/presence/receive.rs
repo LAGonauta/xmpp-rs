@@ -16,7 +16,7 @@ use crate::{vcard, Agent, Event};
 
 /// Translate a `Presence` stanza into a list of higher-level `Event`s.
 pub async fn handle_presence<AS: AvatarStoreBackend, C: ServerConnector>(
-    agent: &mut Agent<AS,C>,
+    agent: &mut Agent<AS, C>,
     presence: Presence,
 ) -> Vec<Event<AS::Key>> {
     // Allocate an empty vector to store the events.

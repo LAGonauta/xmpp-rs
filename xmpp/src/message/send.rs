@@ -14,7 +14,7 @@ use crate::avatar_store::AvatarStoreBackend;
 use crate::Agent;
 
 pub async fn send_message<AS: AvatarStoreBackend, C: ServerConnector>(
-    agent: &mut Agent<AS,C>,
+    agent: &mut Agent<AS, C>,
     recipient: Jid,
     type_: MessageType,
     lang: &str,
