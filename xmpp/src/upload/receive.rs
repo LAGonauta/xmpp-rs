@@ -16,13 +16,14 @@ use tokio_xmpp::{
     Element, Jid,
 };
 
+use crate::avatar_store::AvatarStore;
 use crate::{Agent, Event};
 
-pub async fn handle_upload_result<C: ServerConnector>(
+pub async fn handle_upload_result<AS: AvatarStore, C: ServerConnector>(
     from: &Jid,
     iqid: String,
     elem: Element,
-    agent: &mut Agent<C>,
+    agent: &mut Agent<AS,C>,
 ) -> impl IntoIterator<Item = Event> {
     let mut res: Option<(usize, PathBuf)> = None;
 

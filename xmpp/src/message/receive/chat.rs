@@ -10,10 +10,11 @@ use tokio_xmpp::{
     Jid,
 };
 
+use crate::avatar_store::AvatarStore;
 use crate::{delay::StanzaTimeInfo, Agent, Event};
 
-pub async fn handle_message_chat<C: ServerConnector>(
-    agent: &mut Agent<C>,
+pub async fn handle_message_chat<AS: AvatarStore, C: ServerConnector>(
+    agent: &mut Agent<AS,C>,
     events: &mut Vec<Event>,
     from: Jid,
     message: &Message,

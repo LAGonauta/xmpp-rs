@@ -10,10 +10,11 @@ use tokio_xmpp::{
     Element, Jid,
 };
 
+use crate::avatar_store::AvatarStore;
 use crate::{disco, pubsub, upload, Agent, Event};
 
-pub async fn handle_iq_result<C: ServerConnector>(
-    agent: &mut Agent<C>,
+pub async fn handle_iq_result<AS: AvatarStore, C: ServerConnector>(
+    agent: &mut Agent<AS,C>,
     events: &mut Vec<Event>,
     from: Jid,
     _to: Option<Jid>,

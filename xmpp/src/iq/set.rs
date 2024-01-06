@@ -13,10 +13,11 @@ use tokio_xmpp::{
     Element, Jid,
 };
 
+use crate::avatar_store::AvatarStore;
 use crate::{Agent, Event};
 
-pub async fn handle_iq_set<C: ServerConnector>(
-    agent: &mut Agent<C>,
+pub async fn handle_iq_set<AS: AvatarStore, C: ServerConnector>(
+    agent: &mut Agent<AS,C>,
     _events: &mut Vec<Event>,
     from: Jid,
     _to: Option<Jid>,

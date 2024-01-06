@@ -5,6 +5,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use super::Agent;
+use crate::avatar_store::AvatarStore;
 use crate::Event;
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -21,9 +22,9 @@ use tokio_xmpp::parsers::{
     Jid,
 };
 
-pub(crate) async fn handle_metadata_pubsub_event<C: ServerConnector>(
+pub(crate) async fn handle_metadata_pubsub_event<AS: AvatarStore, C: ServerConnector>(
     from: &Jid,
-    agent: &mut Agent<C>,
+    agent: &mut Agent<AS,C>,
     items: Vec<Item>,
 ) -> Vec<Event> {
     let mut events = Vec::new();

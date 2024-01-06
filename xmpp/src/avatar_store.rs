@@ -16,7 +16,7 @@ pub enum CacheStatus<Key: AvatarKey> {
     ErrorOnFetch,
 }
 
-trait AvatarStore {
+pub trait AvatarStore {
     /// The key type used to identify avatars; due to the wide variety of possible
     /// ways of storage, this is a generic type.
     ///
@@ -91,7 +91,6 @@ pub mod file_store {
     }
 
     impl FileAvatarStore {
-
         /// Create a new `FileAvatarStore` with the given base path; avatar files
         /// will be written to this path; it will be created if it does not exist.
         pub async fn new(base_path: PathBuf) -> Result<Self, io::Error> {
@@ -108,7 +107,6 @@ pub mod file_store {
         ///
         /// - `app_name`: The name of the application, used to generate the path.
         pub async fn new_in_default_cache(&self, app_name: &str) -> Result<Self, io::Error> {
-
             let base_path = directories::ProjectDirs::from(app_name, app_name, app_name)
                 .expect("Failed to get project dirs")
                 .cache_dir()
@@ -215,8 +213,7 @@ pub mod file_store {
             _type: &str,
         ) -> Result<Self::Key, StoreError> {
             // Check that the type is valid.
-            let _type =
-                Self::type_to_extension(_type)?;
+            let _type = Self::type_to_extension(_type)?;
 
             // Write the file.
             let filename = self.file_name_notype(jid, hash);
@@ -244,6 +241,67 @@ pub mod file_store {
                 .map_err(StoreError::IoError)?;
 
             Ok(())
+        }
+    }
+}
+
+/// A dummy implementation of `AvatarStore` that does not store anything,
+/// allowing us to plug the gap in Agent when avatars are disabled.
+pub mod no_store {
+
+    use super::*;
+    use std::fmt::Display;
+    use std::fmt::Formatter;
+
+    pub struct NoAvatarStore {}
+
+    impl NoAvatarStore {
+        pub async fn new() -> Self {
+            Self {}
+        }
+    }
+
+    #[derive(Clone, Eq, PartialEq, Hash, Debug)]
+    pub struct NoKey;
+
+    impl AvatarKey for NoKey {}
+
+    #[derive(Debug)]
+    pub struct NoError;
+
+    impl Display for NoError {
+        fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+            write!(f, "NoError")
+        }
+    }
+
+    impl Error for NoError {}
+
+    impl AvatarStore for NoAvatarStore {
+        type Key = NoKey;
+        type Error = NoError;
+
+        async fn avatar_in_cache(&self, _jid: &Jid, _hash: &str) -> CacheStatus<Self::Key> {
+            panic!("NoAvatarStore should not be called; it's to provide a type when avatars are disabled.")
+        }
+
+        async fn store_avatar(
+            &self,
+            _jid: &Jid,
+            _hash: &str,
+            _data: Vec<u8>,
+            _type: &str,
+        ) -> Result<Self::Key, Self::Error> {
+            panic!("NoAvatarStore should not be called; it's to provide a type when avatars are disabled.")
+        }
+
+        async fn store_avatar_error(
+            &self,
+            _jid: &Jid,
+            _hash: &str,
+            _error: &str,
+        ) -> Result<(), Self::Error> {
+            panic!("NoAvatarStore should not be called; it's to provide a type when avatars are disabled.")
         }
     }
 }

@@ -10,11 +10,12 @@ use tokio_xmpp::parsers::{
     presence::{Presence, Type as PresenceType},
 };
 
+use crate::avatar_store::AvatarStore;
 use crate::{Agent, Event};
 
 /// Translate a `Presence` stanza into a list of higher-level `Event`s.
-pub async fn handle_presence<C: ServerConnector>(
-    _agent: &mut Agent<C>,
+pub async fn handle_presence<AS: AvatarStore, C: ServerConnector>(
+    _agent: &mut Agent<AS,C>,
     presence: Presence,
 ) -> Vec<Event> {
     // Allocate an empty vector to store the events.

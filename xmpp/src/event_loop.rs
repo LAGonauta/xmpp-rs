@@ -4,6 +4,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+use crate::avatar_store::AvatarStore;
 use futures::StreamExt;
 use tokio_xmpp::connect::ServerConnector;
 use tokio_xmpp::{
@@ -21,7 +22,7 @@ use crate::{iq, message, presence, Agent, Event};
 ///
 /// - `Some(events)` if there are new events; multiple may be returned at once.
 /// - `None` if the underlying stream is closed.
-pub async fn wait_for_events<C: ServerConnector>(agent: &mut Agent<C>) -> Option<Vec<Event>> {
+pub async fn wait_for_events<AS: AvatarStore, C: ServerConnector>(agent: &mut Agent<AS,C>) -> Option<Vec<Event>> {
     if let Some(event) = agent.client.next().await {
         let mut events = Vec::new();
 

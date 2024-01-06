@@ -5,6 +5,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use super::Agent;
+use crate::avatar_store::AvatarStore;
 use crate::Event;
 use std::str::FromStr;
 use tokio_xmpp::{
@@ -21,10 +22,10 @@ use tokio_xmpp::{
 #[cfg(feature = "avatars")]
 pub(crate) mod avatar;
 
-pub(crate) async fn handle_event<C: ServerConnector>(
+pub(crate) async fn handle_event<AS: AvatarStore, C: ServerConnector>(
     from: &Jid,
     elem: Element,
-    agent: &mut Agent<C>,
+    agent: &mut Agent<AS,C>,
 ) -> Vec<Event> {
     let mut events = Vec::new();
     let event = PubSubEvent::try_from(elem);

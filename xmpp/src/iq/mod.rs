@@ -7,13 +7,14 @@
 use tokio_xmpp::connect::ServerConnector;
 use tokio_xmpp::parsers::iq::{Iq, IqType};
 
+use crate::avatar_store::AvatarStore;
 use crate::{Agent, Event};
 
 pub mod get;
 pub mod result;
 pub mod set;
 
-pub async fn handle_iq<C: ServerConnector>(agent: &mut Agent<C>, iq: Iq) -> Vec<Event> {
+pub async fn handle_iq<AS: AvatarStore, C: ServerConnector>(agent: &mut Agent<AS,C>, iq: Iq) -> Vec<Event> {
     let mut events = vec![];
     let from = iq
         .from
