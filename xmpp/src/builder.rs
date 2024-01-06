@@ -5,7 +5,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use crate::avatar_store::no_store::NoAvatarStore;
-use crate::avatar_store::AvatarStoreBackend;
+use crate::avatar_store::{AvatarStore, AvatarStoreBackend};
 use std::sync::{Arc, RwLock};
 use tokio_xmpp::connect::ServerConnector;
 use tokio_xmpp::{
@@ -49,7 +49,8 @@ pub struct ClientBuilder<'a, AS: AvatarStoreBackend, C: ServerConnector> {
     disco: (ClientType, String),
     features: Vec<ClientFeature>,
     resource: Option<String>,
-    avatar_store: Option<AS>,
+    /// The avatar store backend to use, if any.
+    avatar_store_backend: Option<AS>,
 }
 
 #[cfg(any(feature = "starttls-rust", feature = "starttls-native"))]
@@ -78,7 +79,7 @@ impl<'a, AS: AvatarStoreBackend, C: ServerConnector> ClientBuilder<'a, AS, C> {
             disco: (ClientType::default(), String::from("tokio-xmpp")),
             features: vec![],
             resource: None,
-            avatar_store: None,
+            avatar_store_backend: None,
         }
     }
 
@@ -113,8 +114,13 @@ impl<'a, AS: AvatarStoreBackend, C: ServerConnector> ClientBuilder<'a, AS, C> {
         self
     }
 
+    /// Enable the "avatar store"; if enabled, the Agent shall try to
+    /// automatically download user avatars.
+    ///
+    /// # Arguments:
+    /// * `store`: The avatar store backend to use, such as FileAvatarStore
     pub fn enable_avatar_store<Store: AvatarStoreBackend>(
-        mut self,
+        self,
         store: Store,
     ) -> ClientBuilder<'a, Store, C> {
         ClientBuilder {
@@ -127,7 +133,8 @@ impl<'a, AS: AvatarStoreBackend, C: ServerConnector> ClientBuilder<'a, AS, C> {
             disco: self.disco,
             features: self.features,
             resource: self.resource,
-            avatar_store: Some(store),
+            // Because the type is different, we need to explicitly recreate the struct.
+            avatar_store_backend: Some(store),
         }
     }
 
@@ -185,7 +192,7 @@ impl<'a, AS: AvatarStoreBackend, C: ServerConnector> ClientBuilder<'a, AS, C> {
             node,
             uploads: Vec::new(),
             awaiting_disco_bookmarks_type: false,
-            avatar_store: self.avatar_store,
+            avatar_store: self.avatar_store_backend.map(AvatarStore::new),
         }
     }
 }

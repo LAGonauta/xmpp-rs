@@ -4,6 +4,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+use crate::avatar_store::AvatarStore;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use tokio_xmpp::connect::ServerConnector;
@@ -22,7 +23,7 @@ pub struct Agent<AS: AvatarStoreBackend, C: ServerConnector> {
     pub(crate) node: String,
     pub(crate) uploads: Vec<(String, Jid, PathBuf)>,
     pub(crate) awaiting_disco_bookmarks_type: bool,
-    pub(crate) avatar_store: Option<AS>,
+    pub(crate) avatar_store: Option<AvatarStore<AS>>,
 }
 
 impl<AS: AvatarStoreBackend, C: ServerConnector> Agent<AS,C> {

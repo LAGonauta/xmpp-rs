@@ -5,6 +5,9 @@ use std::error::Error;
 use std::fmt::Debug;
 use std::hash::Hash;
 
+// We're consuming the backend, so there's no need to warn about public interfaces.
+#[allow(async_fn_in_trait)]
+
 /// A datastructure that manages and stores avatars.
 pub struct AvatarStore<Backend: AvatarStoreBackend> {
     /// The backend that handles the actual storage, including long-term storage.
@@ -14,6 +17,8 @@ pub struct AvatarStore<Backend: AvatarStoreBackend> {
     expected_hashes: HashMap<Jid, [u8;20]>,
 }
 
+/// The result of checking a hash.
+#[derive(Debug, PartialEq)]
 pub enum HashCheckResult {
     /// The hash matches the expected hash.
     Matches,
@@ -21,6 +26,16 @@ pub enum HashCheckResult {
     DoesNotMatch,
     /// We don't know the expected hash.
     Unknown,
+}
+
+/// The result of trying to store an avatar.
+pub enum StoreResult<Key: AvatarKey> {
+    /// The avatar was stored successfully.
+    Stored(Key),
+    /// The avatar was not stored because the hash did not match.
+    HashMismatch,
+    /// The avatar was not stored because an error occurred.
+    NoHashForJid,
 }
 
 impl<Backend: AvatarStoreBackend> AvatarStore<Backend> {
@@ -33,20 +48,48 @@ impl<Backend: AvatarStoreBackend> AvatarStore<Backend> {
     }
 
     /// Declare that we expect the given JID to have the given avatar hash.
+    ///
+    /// Due to the way vCard Avatars works, we will know the hash before
+    /// we ask the server to send us the avatar.
     pub fn set_expected_hash(&mut self, jid: Jid, hash: [u8;20]) {
         self.expected_hashes.insert(jid, hash);
     }
 
-    /// Check whether the SHA1 hash of the avatar for the given JID matches the expected hash.
-    pub fn check_hash(&mut self, jid: &Jid, hash: &[u8]) -> HashCheckResult {
+    /// Store the avatar for the given JID, checking the hash first.
+    pub async fn store_avatar_checked(
+        &mut self,
+        jid: &Jid,
+        data: Vec<u8>,
+        img_type: &str,
+    ) -> Result<StoreResult<Backend::Key>, Backend::Error> {
+        // Look up whether we're expecting an avatar for this JID.
         if let Some(expected_hash) = self.expected_hashes.get(jid) {
-            if sha1_hash(hash) == *expected_hash {
-                HashCheckResult::Matches
+            // Compute the sha1 hash.
+            let hash = sha1_hash(&data);
+
+            // Check that the hash matches.
+            if hash == *expected_hash {
+                // The hash matches; this is the right file.
+                Ok(StoreResult::Stored(
+                    self.backend
+                        .store_avatar(jid, &hash, data, img_type)
+                        .await?,
+                ))
             } else {
-                HashCheckResult::DoesNotMatch
+                // The hash does not match; this is not the right file or it got corrupted.
+                error!(
+                    "Avatar hash mismatch for JID {}: expected {:?}, got {:?}",
+                    jid, expected_hash, hash
+                );
+                Ok(StoreResult::HashMismatch)
             }
         } else {
-            HashCheckResult::Unknown
+            // We don't know the expected hash; did the server send us an avatar we didn't ask for?
+            error!(
+                "Avatar hash mismatch for JID {}: we didn't expect an avatar for this JID.",
+                jid
+            );
+            Ok(StoreResult::NoHashForJid)
         }
     }
 }
@@ -126,6 +169,8 @@ pub trait AvatarStoreBackend {
 /// A file-based avatar store.
 pub mod file_store {
 
+    // xmpp-rs consumes the backend, so there's no need to warn about public interfaces.
+    #[allow(async_fn_in_trait)]
     use super::*;
     use directories;
     use std::fmt::Display;
@@ -237,9 +282,9 @@ pub mod file_store {
             let filename = self.file_name_notype(jid, hash);
 
             // For each type, check that the file exists.
-            const types: [&str; 3] = ["image/png", "image/jpeg", "image/gif"];
+            const TYPES: [&str; 3] = ["image/png", "image/jpeg", "image/gif"];
 
-            for _type in types.iter() {
+            for _type in TYPES.iter() {
                 let path = self.base_path.join(format!(
                     "{}.{}",
                     filename,

@@ -26,6 +26,7 @@ pub mod pubsub;
 pub mod upload;
 
 pub mod avatar_store;
+mod vcard;
 
 // Module re-exports
 pub use agent::Agent;
