@@ -7,16 +7,17 @@
 use tokio_xmpp::parsers::{bookmarks2, message::Body, roster::Item as RosterItem, BareJid, Jid};
 
 use crate::{delay::StanzaTimeInfo, Error, Id, RoomNick};
+use crate::avatar_store::AvatarKey;
 
 #[derive(Debug)]
-pub enum Event {
+pub enum Event<AK: AvatarKey> {
     Online,
     Disconnected(Error),
     ContactAdded(RosterItem),
     ContactRemoved(RosterItem),
     ContactChanged(RosterItem),
     #[cfg(feature = "avatars")]
-    AvatarRetrieved(Jid, String),
+    AvatarUpdated(Jid, Option<AK>),
     /// A chat message was received. It may have been delayed on the network.
     /// - The [`Id`] is a unique identifier for this message.
     /// - The [`BareJid`] is the sender's JID.

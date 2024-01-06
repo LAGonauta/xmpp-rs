@@ -20,7 +20,7 @@ use crate::{Agent, Event};
 
 pub async fn handle_iq_get<AS: AvatarStore, C: ServerConnector>(
     agent: &mut Agent<AS,C>,
-    _events: &mut Vec<Event>,
+    _events: &mut Vec<Event<AS::Key>>,
     from: Jid,
     _to: Option<Jid>,
     id: String,

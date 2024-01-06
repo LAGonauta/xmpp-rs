@@ -15,7 +15,7 @@ use crate::{delay::StanzaTimeInfo, Agent, Event};
 
 pub async fn handle_message_chat<AS: AvatarStore, C: ServerConnector>(
     agent: &mut Agent<AS,C>,
-    events: &mut Vec<Event>,
+    events: &mut Vec<Event<AS::Key>>,
     from: Jid,
     message: &Message,
     time_info: StanzaTimeInfo,

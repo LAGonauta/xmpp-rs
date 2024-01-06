@@ -5,7 +5,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use super::Agent;
-use crate::avatar_store::AvatarStore;
+use crate::avatar_store::{AvatarKey, AvatarStore};
 use crate::Event;
 use std::str::FromStr;
 use tokio_xmpp::{
@@ -26,7 +26,7 @@ pub(crate) async fn handle_event<AS: AvatarStore, C: ServerConnector>(
     from: &Jid,
     elem: Element,
     agent: &mut Agent<AS,C>,
-) -> Vec<Event> {
+) -> Vec<Event<AS::Key>> {
     let mut events = Vec::new();
     let event = PubSubEvent::try_from(elem);
     trace!("PubSub event: {:#?}", event);
@@ -88,7 +88,7 @@ pub(crate) async fn handle_event<AS: AvatarStore, C: ServerConnector>(
     events
 }
 
-pub(crate) fn handle_iq_result(from: &Jid, elem: Element) -> impl IntoIterator<Item = Event> {
+pub(crate) fn handle_iq_result<AK:AvatarKey>(from: &Jid, elem: Element) -> impl IntoIterator<Item = Event<AK>> {
     let mut events = Vec::new();
     let pubsub = PubSub::try_from(elem).unwrap();
     trace!("PubSub: {:#?}", pubsub);

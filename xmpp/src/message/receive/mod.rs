@@ -19,7 +19,7 @@ pub mod group_chat;
 pub async fn handle_message<AS: AvatarStore, C: ServerConnector>(
     agent: &mut Agent<AS,C>,
     message: Message,
-) -> Vec<Event> {
+) -> Vec<Event<AS::Key>> {
     let mut events = vec![];
     let from = message.from.clone().unwrap();
     let time_info = message_time_info(&message);

@@ -24,7 +24,7 @@ pub async fn handle_upload_result<AS: AvatarStore, C: ServerConnector>(
     iqid: String,
     elem: Element,
     agent: &mut Agent<AS,C>,
-) -> impl IntoIterator<Item = Event> {
+) -> impl IntoIterator<Item = Event<AS::Key>> {
     let mut res: Option<(usize, PathBuf)> = None;
 
     for (i, (id, to, filepath)) in agent.uploads.iter().enumerate() {

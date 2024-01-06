@@ -4,7 +4,7 @@ use std::fmt::Debug;
 use std::hash::Hash;
 
 /// A key used to identify an avatar, in a way that is meaninful to the user.
-pub trait AvatarKey: Clone + Eq + PartialEq + Hash + Debug {}
+pub trait AvatarKey: Clone + Eq + PartialEq + Hash + Debug + 'static {}
 
 /// The status of an avatar file in the cache.
 pub enum CacheStatus<Key: AvatarKey> {

@@ -99,7 +99,7 @@ impl<AS: AvatarStore, C: ServerConnector> Agent<AS,C> {
     ///
     /// - `Some(events)` if there are new events; multiple may be returned at once.
     /// - `None` if the underlying stream is closed.
-    pub async fn wait_for_events(&mut self) -> Option<Vec<Event>> {
+    pub async fn wait_for_events(&mut self) -> Option<Vec<Event<AS::Key>>> {
         event_loop::wait_for_events(self).await
     }
 
