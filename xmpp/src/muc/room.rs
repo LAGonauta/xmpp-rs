@@ -13,10 +13,10 @@ use tokio_xmpp::{
     BareJid,
 };
 
-use crate::avatar_store::AvatarStore;
+use crate::avatar_store::AvatarStoreBackend;
 use crate::{Agent, RoomNick};
 
-pub async fn join_room<AS: AvatarStore, C: ServerConnector>(
+pub async fn join_room<AS: AvatarStoreBackend, C: ServerConnector>(
     agent: &mut Agent<AS,C>,
     room: BareJid,
     nick: Option<String>,
@@ -59,7 +59,7 @@ pub async fn join_room<AS: AvatarStore, C: ServerConnector>(
 /// * `nickname`: The nickname to use in the room.
 /// * `lang`: The language of the status message.
 /// * `status`: The status message to send.
-pub async fn leave_room<AS: AvatarStore, C: ServerConnector>(
+pub async fn leave_room<AS: AvatarStoreBackend, C: ServerConnector>(
     agent: &mut Agent<AS,C>,
     room_jid: BareJid,
     nickname: RoomNick,

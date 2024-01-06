@@ -5,7 +5,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use crate::avatar_store::no_store::NoAvatarStore;
-use crate::avatar_store::AvatarStore;
+use crate::avatar_store::AvatarStoreBackend;
 use std::sync::{Arc, RwLock};
 use tokio_xmpp::connect::ServerConnector;
 use tokio_xmpp::{
@@ -39,7 +39,7 @@ impl ToString for ClientType {
     }
 }
 
-pub struct ClientBuilder<'a, AS: AvatarStore, C: ServerConnector> {
+pub struct ClientBuilder<'a, AS: AvatarStoreBackend, C: ServerConnector> {
     jid: BareJid,
     password: &'a str,
     server_connector: C,
@@ -62,7 +62,7 @@ impl<'a> ClientBuilder<'a, NoAvatarStore, tokio_xmpp::starttls::ServerConfig> {
     }
 }
 
-impl<'a, AS: AvatarStore, C: ServerConnector> ClientBuilder<'a, AS, C> {
+impl<'a, AS: AvatarStoreBackend, C: ServerConnector> ClientBuilder<'a, AS, C> {
     pub fn new_with_server(
         jid: BareJid,
         password: &'a str,
@@ -113,7 +113,7 @@ impl<'a, AS: AvatarStore, C: ServerConnector> ClientBuilder<'a, AS, C> {
         self
     }
 
-    pub fn enable_avatar_store<Store: AvatarStore>(
+    pub fn enable_avatar_store<Store: AvatarStoreBackend>(
         mut self,
         store: Store,
     ) -> ClientBuilder<'a, Store, C> {

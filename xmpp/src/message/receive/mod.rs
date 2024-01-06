@@ -10,13 +10,13 @@ use tokio_xmpp::parsers::{
     ns,
 };
 
-use crate::avatar_store::AvatarStore;
+use crate::avatar_store::AvatarStoreBackend;
 use crate::{delay::message_time_info, pubsub, Agent, Event};
 
 pub mod chat;
 pub mod group_chat;
 
-pub async fn handle_message<AS: AvatarStore, C: ServerConnector>(
+pub async fn handle_message<AS: AvatarStoreBackend, C: ServerConnector>(
     agent: &mut Agent<AS,C>,
     message: Message,
 ) -> Vec<Event<AS::Key>> {

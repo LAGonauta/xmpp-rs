@@ -24,6 +24,7 @@ tokio-util = { version = "0.7", features = ["codec"] }
 tokio-xmpp = { version = "3.4", path = "../tokio-xmpp", default-features = false }
 # For avatar file store.
 directories = "5.0.1"
+sha1 = { version = "0.10.6", features = ["asm"] }
 
 [dev-dependencies]
 env_logger = { version = "0.10", default-features = false, features = ["auto-color", "humantime"] }

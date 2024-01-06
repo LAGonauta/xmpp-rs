@@ -5,7 +5,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use super::Agent;
-use crate::avatar_store::{AvatarKey, AvatarStore};
+use crate::avatar_store::{AvatarKey, AvatarStoreBackend};
 use crate::Event;
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -22,7 +22,7 @@ use tokio_xmpp::parsers::{
     Jid,
 };
 
-pub(crate) async fn handle_metadata_pubsub_event<AS: AvatarStore, C: ServerConnector>(
+pub(crate) async fn handle_metadata_pubsub_event<AS: AvatarStoreBackend, C: ServerConnector>(
     from: &Jid,
     agent: &mut Agent<AS,C>,
     items: Vec<Item>,
@@ -72,7 +72,7 @@ fn download_avatar(from: &Jid) -> Iq {
 
 // The return value of this function will be simply pushed to a Vec in the caller function,
 // so it makes no sense to allocate a Vec here - we're lazy instead
-pub(crate) fn handle_data_pubsub_iq<'a, Key : AvatarKey>(
+pub(crate) fn handle_data_pubsub_iq<'a, Key: AvatarKey>(
     from: &'a Jid,
     items: &'a Items,
 ) -> impl IntoIterator<Item = Event<Key>> + 'a {

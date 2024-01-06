@@ -10,14 +10,14 @@ use tokio_xmpp::parsers::{
     presence::{Presence, Type as PresenceType},
 };
 
-use crate::avatar_store::{AvatarStore, CacheStatus};
-use crate::{Agent, Event};
-use crate::parsers::vcard_update::VCardUpdate;
+use crate::avatar_store::{AvatarStoreBackend, CacheStatus};
 use crate::parsers::iq::Iq;
 use crate::parsers::vcard::VCard;
+use crate::parsers::vcard_update::VCardUpdate;
+use crate::{Agent, Event};
 
 /// Translate a `Presence` stanza into a list of higher-level `Event`s.
-pub async fn handle_presence<AS: AvatarStore, C: ServerConnector>(
+pub async fn handle_presence<AS: AvatarStoreBackend, C: ServerConnector>(
     agent: &mut Agent<AS,C>,
     presence: Presence,
 ) -> Vec<Event<AS::Key>> {
@@ -58,31 +58,36 @@ pub async fn handle_presence<AS: AvatarStore, C: ServerConnector>(
                 Ok(VCardUpdate { photo }) => {
                     if let Some(photo) = photo {
                         if let Some(ref mut store) = agent.avatar_store {
-                            if let Some(hash) = photo.data {
-                                match (store.avatar_in_cache(&from.clone().into(), &hash).await) {
-                                    CacheStatus::InCache(key) => {
-                                        events.push(Event::AvatarUpdated(from.clone().into(), Some(key)));
-                                    },
-                                    CacheStatus::ErrorOnFetch => {
-                                        error!("Avater update for {} received but there was an error last time we tried to fetch it.", from);
-                                    }
-                                    CacheStatus::NotInCache => {
-                                        let iq = Iq::from_get("get_vcard", VCard { photo: None })
-                                            .with_to(from.clone().into())
-                                            .with_from(agent.client.bound_jid().unwrap().clone());
+                            // if let Some(hash) = photo.data {
+                            let hash = photo.data;
+                            match (store.avatar_in_cache(&from.clone().into(), &hash).await) {
+                                CacheStatus::InCache(key) => {
+                                    events.push(Event::AvatarUpdated(
+                                        from.clone().into(),
+                                        Some(key),
+                                    ));
+                                }
+                                CacheStatus::ErrorOnFetch => {
+                                    error!("Avater update for {} received but there was an error last time we tried to fetch it.", from);
+                                }
+                                CacheStatus::NotInCache => {
+                                    let iq = Iq::from_get("get_vcard", VCard { photo: None })
+                                        .with_to(from.clone().into())
+                                        .with_from(agent.client.bound_jid().unwrap().clone());
 
-                                        if let Err(e) = agent.client.send_stanza(iq.into()).await {
-                                            error!("Error while sending Iq stanza: {}", e);
-                                        }
+                                    if let Err(e) = agent.client.send_stanza(iq.into()).await {
+                                        error!("Error while sending Iq stanza: {}", e);
                                     }
                                 }
                             }
-                        } else {
-                            // The avatar was unset.
-                            events.push(Event::AvatarUpdated(from.clone().into(), None));
+
+                            // } else {
+                            //     // The avatar was unset.
+                            //     events.push(Event::AvatarUpdated(from.clone().into(), None));
+                            // }
                         }
                     }
-                },
+                }
                 Err(e) => {
                     panic!("Error parsing vcard update: {}", e);
                 }

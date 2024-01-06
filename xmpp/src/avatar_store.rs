@@ -1,7 +1,63 @@
 use crate::Jid;
+use sha1::Digest;
+use std::collections::HashMap;
 use std::error::Error;
 use std::fmt::Debug;
 use std::hash::Hash;
+
+/// A datastructure that manages and stores avatars.
+pub struct AvatarStore<Backend: AvatarStoreBackend> {
+    /// The backend that handles the actual storage, including long-term storage.
+    /// The Key type is also defined by the backend.
+    pub(crate) backend: Backend,
+    /// The expected hashes for avatars.
+    expected_hashes: HashMap<Jid, [u8;20]>,
+}
+
+pub enum HashCheckResult {
+    /// The hash matches the expected hash.
+    Matches,
+    /// The hash does not match the expected hash.
+    DoesNotMatch,
+    /// We don't know the expected hash.
+    Unknown,
+}
+
+impl<Backend: AvatarStoreBackend> AvatarStore<Backend> {
+    /// Create a new `AvatarStore` with the given backend.
+    pub fn new(backend: Backend) -> Self {
+        Self {
+            backend,
+            expected_hashes: HashMap::new(),
+        }
+    }
+
+    /// Declare that we expect the given JID to have the given avatar hash.
+    pub fn set_expected_hash(&mut self, jid: Jid, hash: [u8;20]) {
+        self.expected_hashes.insert(jid, hash);
+    }
+
+    /// Check whether the SHA1 hash of the avatar for the given JID matches the expected hash.
+    pub fn check_hash(&mut self, jid: &Jid, hash: &[u8]) -> HashCheckResult {
+        if let Some(expected_hash) = self.expected_hashes.get(jid) {
+            if sha1_hash(hash) == *expected_hash {
+                HashCheckResult::Matches
+            } else {
+                HashCheckResult::DoesNotMatch
+            }
+        } else {
+            HashCheckResult::Unknown
+        }
+    }
+}
+
+/// Generate the SHA1 hash for a given photo.
+/// TODO: Do we have no other alternative to SHA1? It's considered broken these days.
+fn sha1_hash(data: &[u8]) -> [u8; 20] {
+    let mut hasher = sha1::Sha1::new();
+    hasher.update(data);
+    hasher.finalize().into()
+}
 
 /// A key used to identify an avatar, in a way that is meaninful to the user.
 pub trait AvatarKey: Clone + Eq + PartialEq + Hash + Debug + 'static {}
@@ -16,7 +72,7 @@ pub enum CacheStatus<Key: AvatarKey> {
     ErrorOnFetch,
 }
 
-pub trait AvatarStore {
+pub trait AvatarStoreBackend {
     /// The key type used to identify avatars; due to the wide variety of possible
     /// ways of storage, this is a generic type.
     ///
@@ -28,7 +84,7 @@ pub trait AvatarStore {
     type Error: std::error::Error;
 
     /// Query the cache whether the avatar for the given JID and hash is available.
-    async fn avatar_in_cache(&self, jid: &Jid, hash: &str) -> CacheStatus<Self::Key>;
+    async fn avatar_in_cache(&self, jid: &Jid, hash: &[u8]) -> CacheStatus<Self::Key>;
 
     /// Store the avatar for the given JID and hash.
     ///
@@ -45,7 +101,7 @@ pub trait AvatarStore {
     async fn store_avatar(
         &self,
         jid: &Jid,
-        hash: &str,
+        hash: &[u8],
         data: Vec<u8>,
         _type: &str,
     ) -> Result<Self::Key, Self::Error>;
@@ -62,7 +118,7 @@ pub trait AvatarStore {
     async fn store_avatar_error(
         &self,
         jid: &Jid,
-        hash: &str,
+        hash: &[u8],
         error: &str,
     ) -> Result<(), Self::Error>;
 }
@@ -120,7 +176,7 @@ pub mod file_store {
         /// # Arguments
         /// - `jid`: The JID of the entity whose avatar is being stored.
         /// - `hash`: The SHA-1 hash of the avatar.
-        pub fn file_name_notype(&self, jid: &Jid, hash: &str) -> String {
+        pub fn file_name_notype(&self, jid: &Jid, hash: &[u8]) -> String {
             // We only want alphanumeric characters in the JID.
             let jid = jid
                 .to_string()
@@ -128,7 +184,9 @@ pub mod file_store {
                 .filter(|c| c.is_alphanumeric())
                 .collect::<String>();
 
-            format!("{}-{}", jid, hash)
+            let hex_string: String = hash.iter().map(|byte| format!("{:02X}", byte)).collect();
+
+            format!("{}-{}", jid, hex_string)
         }
 
         /// Convert an image type to a file extension.
@@ -169,11 +227,11 @@ pub mod file_store {
 
     impl Error for StoreError {}
 
-    impl AvatarStore for FileAvatarStore {
+    impl AvatarStoreBackend for FileAvatarStore {
         type Key = FilePathKey;
         type Error = StoreError;
 
-        async fn avatar_in_cache(&self, jid: &Jid, hash: &str) -> CacheStatus<Self::Key> {
+        async fn avatar_in_cache(&self, jid: &Jid, hash: &[u8]) -> CacheStatus<Self::Key> {
             // Check that the file exists.
 
             let filename = self.file_name_notype(jid, hash);
@@ -208,7 +266,7 @@ pub mod file_store {
         async fn store_avatar(
             &self,
             jid: &Jid,
-            hash: &str,
+            hash: &[u8],
             data: Vec<u8>,
             _type: &str,
         ) -> Result<Self::Key, StoreError> {
@@ -229,7 +287,7 @@ pub mod file_store {
         async fn store_avatar_error(
             &self,
             jid: &Jid,
-            hash: &str,
+            hash: &[u8],
             error: &str,
         ) -> Result<(), StoreError> {
             // Write the file.
@@ -277,18 +335,18 @@ pub mod no_store {
 
     impl Error for NoError {}
 
-    impl AvatarStore for NoAvatarStore {
+    impl AvatarStoreBackend for NoAvatarStore {
         type Key = NoKey;
         type Error = NoError;
 
-        async fn avatar_in_cache(&self, _jid: &Jid, _hash: &str) -> CacheStatus<Self::Key> {
+        async fn avatar_in_cache(&self, _jid: &Jid, _hash: &[u8]) -> CacheStatus<Self::Key> {
             panic!("NoAvatarStore should not be called; it's to provide a type when avatars are disabled.")
         }
 
         async fn store_avatar(
             &self,
             _jid: &Jid,
-            _hash: &str,
+            _hash: &[u8],
             _data: Vec<u8>,
             _type: &str,
         ) -> Result<Self::Key, Self::Error> {
@@ -298,7 +356,7 @@ pub mod no_store {
         async fn store_avatar_error(
             &self,
             _jid: &Jid,
-            _hash: &str,
+            _hash: &[u8],
             _error: &str,
         ) -> Result<(), Self::Error> {
             panic!("NoAvatarStore should not be called; it's to provide a type when avatars are disabled.")

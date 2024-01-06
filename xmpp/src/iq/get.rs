@@ -15,10 +15,10 @@ use tokio_xmpp::{
     Element, Jid,
 };
 
-use crate::avatar_store::AvatarStore;
+use crate::avatar_store::AvatarStoreBackend;
 use crate::{Agent, Event};
 
-pub async fn handle_iq_get<AS: AvatarStore, C: ServerConnector>(
+pub async fn handle_iq_get<AS: AvatarStoreBackend, C: ServerConnector>(
     agent: &mut Agent<AS,C>,
     _events: &mut Vec<Event<AS::Key>>,
     from: Jid,

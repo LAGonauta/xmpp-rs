@@ -11,10 +11,10 @@ pub use tokio_xmpp::parsers;
 use tokio_xmpp::parsers::{disco::DiscoInfoResult, message::MessageType};
 pub use tokio_xmpp::{AsyncClient as TokioXmppClient, BareJid, Element, FullJid, Jid};
 
-use crate::avatar_store::AvatarStore;
+use crate::avatar_store::AvatarStoreBackend;
 use crate::{event_loop, message, muc, upload, Error, Event, RoomNick};
 
-pub struct Agent<AS: AvatarStore, C: ServerConnector> {
+pub struct Agent<AS: AvatarStoreBackend, C: ServerConnector> {
     pub(crate) client: TokioXmppClient<C>,
     pub(crate) default_nick: Arc<RwLock<String>>,
     pub(crate) lang: Arc<Vec<String>>,
@@ -25,7 +25,7 @@ pub struct Agent<AS: AvatarStore, C: ServerConnector> {
     pub(crate) avatar_store: Option<AS>,
 }
 
-impl<AS: AvatarStore, C: ServerConnector> Agent<AS,C> {
+impl<AS: AvatarStoreBackend, C: ServerConnector> Agent<AS,C> {
     pub async fn disconnect(&mut self) -> Result<(), Error> {
         self.client.send_end().await
     }

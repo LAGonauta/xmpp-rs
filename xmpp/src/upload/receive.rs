@@ -16,10 +16,10 @@ use tokio_xmpp::{
     Element, Jid,
 };
 
-use crate::avatar_store::AvatarStore;
+use crate::avatar_store::AvatarStoreBackend;
 use crate::{Agent, Event};
 
-pub async fn handle_upload_result<AS: AvatarStore, C: ServerConnector>(
+pub async fn handle_upload_result<AS: AvatarStoreBackend, C: ServerConnector>(
     from: &Jid,
     iqid: String,
     elem: Element,

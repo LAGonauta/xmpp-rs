@@ -6,8 +6,8 @@
 
 use tokio_xmpp::parsers::{bookmarks2, message::Body, roster::Item as RosterItem, BareJid, Jid};
 
-use crate::{delay::StanzaTimeInfo, Error, Id, RoomNick};
 use crate::avatar_store::AvatarKey;
+use crate::{delay::StanzaTimeInfo, Error, Id, RoomNick};
 
 #[derive(Debug)]
 pub enum Event<AK: AvatarKey> {

@@ -10,10 +10,10 @@ use tokio_xmpp::{
     Jid,
 };
 
-use crate::avatar_store::AvatarStore;
+use crate::avatar_store::AvatarStoreBackend;
 use crate::Agent;
 
-pub async fn send_message<AS: AvatarStore, C: ServerConnector>(
+pub async fn send_message<AS: AvatarStoreBackend, C: ServerConnector>(
     agent: &mut Agent<AS,C>,
     recipient: Jid,
     type_: MessageType,
