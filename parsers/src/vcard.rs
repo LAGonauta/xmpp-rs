@@ -101,7 +101,7 @@ mod tests {
     #[test]
     fn test_vcard() {
         // Create some bytes:
-        let bytes = [0u8,1,2,129];
+        let bytes = [0u8, 1, 2, 129];
 
         // Test xml stolen from https://xmpp.org/extensions/xep-0153.html#example-5
         let test_vcard = format!(
