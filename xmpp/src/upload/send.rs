@@ -12,10 +12,11 @@ use tokio_xmpp::{
     Jid,
 };
 
+use crate::avatar_store::AvatarStoreBackend;
 use crate::Agent;
 
-pub async fn upload_file_with<C: ServerConnector>(
-    agent: &mut Agent<C>,
+pub async fn upload_file_with<AS: AvatarStoreBackend, C: ServerConnector>(
+    agent: &mut Agent<AS, C>,
     service: &str,
     path: &Path,
 ) {

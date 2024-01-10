@@ -7,7 +7,7 @@
 #[derive(PartialEq)]
 pub enum ClientFeature {
     #[cfg(feature = "avatars")]
-    Avatars,
+    Avatars, // TODO: This is duplicate with the enable_avatar_store
     ContactList,
     JoinRooms,
 }

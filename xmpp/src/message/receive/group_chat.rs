@@ -7,11 +7,12 @@
 use tokio_xmpp::connect::ServerConnector;
 use tokio_xmpp::{parsers::message::Message, Jid};
 
+use crate::avatar_store::AvatarStoreBackend;
 use crate::{delay::StanzaTimeInfo, Agent, Event};
 
-pub async fn handle_message_group_chat<C: ServerConnector>(
-    agent: &mut Agent<C>,
-    events: &mut Vec<Event>,
+pub async fn handle_message_group_chat<AS: AvatarStoreBackend, C: ServerConnector>(
+    agent: &mut Agent<AS, C>,
+    events: &mut Vec<Event<AS::Key>>,
     from: Jid,
     message: &Message,
     time_info: StanzaTimeInfo,

@@ -13,10 +13,11 @@ use tokio_xmpp::{
     BareJid, Jid,
 };
 
+use crate::avatar_store::AvatarStoreBackend;
 use crate::{Agent, RoomNick};
 
-pub async fn send_room_private_message<C: ServerConnector>(
-    agent: &mut Agent<C>,
+pub async fn send_room_private_message<AS: AvatarStoreBackend, C: ServerConnector>(
+    agent: &mut Agent<AS, C>,
     room: BareJid,
     recipient: RoomNick,
     lang: &str,

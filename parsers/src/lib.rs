@@ -73,6 +73,9 @@ pub mod bookmarks;
 /// XEP-0049: Private XML storage
 pub mod private;
 
+/// XEP-0054: vcard-temp
+pub mod vcard;
+
 /// XEP-0059: Result Set Management
 pub mod rsm;
 
@@ -108,6 +111,9 @@ pub mod caps;
 
 /// XEP-0118: User Tune
 pub mod tune;
+
+///XEP-0153: vCard-Based Avatars
+pub mod vcard_update;
 
 /// XEP-0157: Contact Addresses for XMPP Services
 pub mod server_info;

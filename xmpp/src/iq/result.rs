@@ -10,11 +10,12 @@ use tokio_xmpp::{
     Element, Jid,
 };
 
-use crate::{disco, pubsub, upload, Agent, Event};
+use crate::avatar_store::AvatarStoreBackend;
+use crate::{disco, pubsub, upload, vcard, Agent, Event};
 
-pub async fn handle_iq_result<C: ServerConnector>(
-    agent: &mut Agent<C>,
-    events: &mut Vec<Event>,
+pub async fn handle_iq_result<AS: AvatarStoreBackend, C: ServerConnector>(
+    agent: &mut Agent<AS, C>,
+    events: &mut Vec<Event<AS::Key>>,
     from: Jid,
     _to: Option<Jid>,
     id: String,
@@ -47,5 +48,10 @@ pub async fn handle_iq_result<C: ServerConnector>(
         }
     } else if payload.is("query", ns::DISCO_INFO) {
         disco::handle_disco_info_result_payload(agent, payload, from).await;
+    } else {
+        #[cfg(feature = "avatars")]
+        if payload.is("vCard", ns::VCARD) {
+            vcard::handle_vcard(agent, &from, payload).await;
+        }
     }
 }

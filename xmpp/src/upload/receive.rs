@@ -16,14 +16,15 @@ use tokio_xmpp::{
     Element, Jid,
 };
 
+use crate::avatar_store::AvatarStoreBackend;
 use crate::{Agent, Event};
 
-pub async fn handle_upload_result<C: ServerConnector>(
+pub async fn handle_upload_result<AS: AvatarStoreBackend, C: ServerConnector>(
     from: &Jid,
     iqid: String,
     elem: Element,
-    agent: &mut Agent<C>,
-) -> impl IntoIterator<Item = Event> {
+    agent: &mut Agent<AS, C>,
+) -> impl IntoIterator<Item = Event<AS::Key>> {
     let mut res: Option<(usize, PathBuf)> = None;
 
     for (i, (id, to, filepath)) in agent.uploads.iter().enumerate() {

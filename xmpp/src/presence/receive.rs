@@ -10,13 +10,15 @@ use tokio_xmpp::parsers::{
     presence::{Presence, Type as PresenceType},
 };
 
-use crate::{Agent, Event};
+use crate::avatar_store::AvatarStoreBackend;
+use crate::parsers::ns::VCARD_UPDATE;
+use crate::{vcard, Agent, Event};
 
 /// Translate a `Presence` stanza into a list of higher-level `Event`s.
-pub async fn handle_presence<C: ServerConnector>(
-    _agent: &mut Agent<C>,
+pub async fn handle_presence<AS: AvatarStoreBackend, C: ServerConnector>(
+    agent: &mut Agent<AS, C>,
     presence: Presence,
-) -> Vec<Event> {
+) -> Vec<Event<AS::Key>> {
     // Allocate an empty vector to store the events.
     let mut events = vec![];
 
@@ -45,6 +47,13 @@ pub async fn handle_presence<C: ServerConnector>(
                     events.push(Event::RoomLeft(from.clone()));
                 }
                 _ => unimplemented!("Presence type {:?}", presence.type_), // TODO: What to do here?
+            }
+        }
+
+        // Look through the payloads to see if there are vcard updates:
+        for payload in presence.payloads {
+            if payload.is("x", VCARD_UPDATE) {
+                vcard::handle_vcard_update(agent, &mut events, &from, payload).await;
             }
         }
     }

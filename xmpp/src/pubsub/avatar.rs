@@ -5,6 +5,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use super::Agent;
+use crate::avatar_store::{AvatarKey, AvatarStoreBackend};
 use crate::Event;
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -21,11 +22,11 @@ use tokio_xmpp::parsers::{
     Jid,
 };
 
-pub(crate) async fn handle_metadata_pubsub_event<C: ServerConnector>(
+pub(crate) async fn handle_metadata_pubsub_event<AS: AvatarStoreBackend, C: ServerConnector>(
     from: &Jid,
-    agent: &mut Agent<C>,
+    agent: &mut Agent<AS, C>,
     items: Vec<Item>,
-) -> Vec<Event> {
+) -> Vec<Event<AS::Key>> {
     let mut events = Vec::new();
     for item in items {
         let payload = item.payload.clone().unwrap();
@@ -40,7 +41,8 @@ pub(crate) async fn handle_metadata_pubsub_event<C: ServerConnector>(
                         };
                         // TODO: Also check the hash.
                         if info.bytes as u64 == file_length {
-                            events.push(Event::AvatarRetrieved(from.clone(), filename));
+                            // TODO: Handle the new-style PEP avatars
+                            // events.push(Event::AvatarUpdated(from.clone(), Some(filename)));
                         } else {
                             let iq = download_avatar(from);
                             let _ = agent.client.send_stanza(iq.into()).await;
@@ -70,19 +72,21 @@ fn download_avatar(from: &Jid) -> Iq {
 
 // The return value of this function will be simply pushed to a Vec in the caller function,
 // so it makes no sense to allocate a Vec here - we're lazy instead
-pub(crate) fn handle_data_pubsub_iq<'a>(
+pub(crate) fn handle_data_pubsub_iq<'a, Key: AvatarKey>(
     from: &'a Jid,
     items: &'a Items,
-) -> impl IntoIterator<Item = Event> + 'a {
+) -> impl IntoIterator<Item = Event<Key>> + 'a {
     let from = from.clone();
     items
         .items
         .iter()
         .filter_map(move |item| match (&item.id, &item.payload) {
             (Some(id), Some(payload)) => {
-                let data = Data::try_from(payload.clone()).unwrap();
-                let filename = save_avatar(&from, id.0.clone(), &data.data).unwrap();
-                Some(Event::AvatarRetrieved(from.clone(), filename))
+                // TODO: Re-enable this once vcard avatars works, then we can unify them too.
+                // let data = Data::try_from(payload.clone()).unwrap();
+                // let filename = save_avatar(&from, id.0.clone(), &data.data).unwrap();
+                // Some(Event::AvatarUpdated(from.clone(), filename))
+                None
             }
             _ => None,
         })

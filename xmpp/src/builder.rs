@@ -4,6 +4,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+use crate::avatar_store::no_store::NoAvatarStore;
+use crate::avatar_store::{AvatarStore, AvatarStoreBackend};
 use std::sync::{Arc, RwLock};
 use tokio_xmpp::connect::ServerConnector;
 use tokio_xmpp::{
@@ -37,7 +39,7 @@ impl ToString for ClientType {
     }
 }
 
-pub struct ClientBuilder<'a, C: ServerConnector> {
+pub struct ClientBuilder<'a, AS: AvatarStoreBackend, C: ServerConnector> {
     jid: BareJid,
     password: &'a str,
     server_connector: C,
@@ -47,24 +49,26 @@ pub struct ClientBuilder<'a, C: ServerConnector> {
     disco: (ClientType, String),
     features: Vec<ClientFeature>,
     resource: Option<String>,
+    /// The avatar store backend to use, if any.
+    avatar_store_backend: Option<AS>,
 }
 
 #[cfg(any(feature = "starttls-rust", feature = "starttls-native"))]
-impl ClientBuilder<'_, tokio_xmpp::starttls::ServerConfig> {
-    pub fn new<'a>(
+impl<'a> ClientBuilder<'a, NoAvatarStore, tokio_xmpp::starttls::ServerConfig> {
+    pub fn new(
         jid: BareJid,
         password: &'a str,
-    ) -> ClientBuilder<'a, tokio_xmpp::starttls::ServerConfig> {
+    ) -> ClientBuilder<'a, NoAvatarStore, tokio_xmpp::starttls::ServerConfig> {
         Self::new_with_server(jid, password, tokio_xmpp::starttls::ServerConfig::UseSrv)
     }
 }
 
-impl<C: ServerConnector> ClientBuilder<'_, C> {
-    pub fn new_with_server<'a>(
+impl<'a, AS: AvatarStoreBackend, C: ServerConnector> ClientBuilder<'a, AS, C> {
+    pub fn new_with_server(
         jid: BareJid,
         password: &'a str,
         server_connector: C,
-    ) -> ClientBuilder<'a, C> {
+    ) -> ClientBuilder<'a, NoAvatarStore, C> {
         ClientBuilder {
             jid,
             password,
@@ -75,6 +79,7 @@ impl<C: ServerConnector> ClientBuilder<'_, C> {
             disco: (ClientType::default(), String::from("tokio-xmpp")),
             features: vec![],
             resource: None,
+            avatar_store_backend: None,
         }
     }
 
@@ -109,6 +114,30 @@ impl<C: ServerConnector> ClientBuilder<'_, C> {
         self
     }
 
+    /// Enable the "avatar store"; if enabled, the Agent shall try to
+    /// automatically download user avatars.
+    ///
+    /// # Arguments:
+    /// * `store`: The avatar store backend to use, such as FileAvatarStore
+    pub fn enable_avatar_store<Store: AvatarStoreBackend>(
+        self,
+        store: Store,
+    ) -> ClientBuilder<'a, Store, C> {
+        ClientBuilder {
+            jid: self.jid,
+            password: self.password,
+            website: self.website,
+            server_connector: self.server_connector,
+            default_nick: self.default_nick,
+            lang: self.lang,
+            disco: self.disco,
+            features: self.features,
+            resource: self.resource,
+            // Because the type is different, we need to explicitly recreate the struct.
+            avatar_store_backend: Some(store),
+        }
+    }
+
     fn make_disco(&self) -> DiscoInfoResult {
         let identities = vec![Identity::new(
             "client",
@@ -134,7 +163,7 @@ impl<C: ServerConnector> ClientBuilder<'_, C> {
         }
     }
 
-    pub fn build(self) -> Agent<C> {
+    pub fn build(self) -> Agent<AS, C> {
         let jid: Jid = if let Some(resource) = &self.resource {
             self.jid.with_resource_str(resource).unwrap().into()
         } else {
@@ -151,7 +180,7 @@ impl<C: ServerConnector> ClientBuilder<'_, C> {
     }
 
     // This function is meant to be used for testing build
-    pub(crate) fn build_impl(self, client: TokioXmppClient<C>) -> Agent<C> {
+    pub(crate) fn build_impl(self, client: TokioXmppClient<C>) -> Agent<AS, C> {
         let disco = self.make_disco();
         let node = self.website;
 
@@ -163,6 +192,7 @@ impl<C: ServerConnector> ClientBuilder<'_, C> {
             node,
             uploads: Vec::new(),
             awaiting_disco_bookmarks_type: false,
+            avatar_store: self.avatar_store_backend.map(AvatarStore::new),
         }
     }
 }

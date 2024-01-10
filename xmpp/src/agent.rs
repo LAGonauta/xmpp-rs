@@ -4,6 +4,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+use crate::avatar_store::AvatarStore;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use tokio_xmpp::connect::ServerConnector;
@@ -11,9 +12,10 @@ pub use tokio_xmpp::parsers;
 use tokio_xmpp::parsers::{disco::DiscoInfoResult, message::MessageType};
 pub use tokio_xmpp::{AsyncClient as TokioXmppClient, BareJid, Element, FullJid, Jid};
 
+use crate::avatar_store::AvatarStoreBackend;
 use crate::{event_loop, message, muc, upload, Error, Event, RoomNick};
 
-pub struct Agent<C: ServerConnector> {
+pub struct Agent<AS: AvatarStoreBackend, C: ServerConnector> {
     pub(crate) client: TokioXmppClient<C>,
     pub(crate) default_nick: Arc<RwLock<String>>,
     pub(crate) lang: Arc<Vec<String>>,
@@ -21,9 +23,10 @@ pub struct Agent<C: ServerConnector> {
     pub(crate) node: String,
     pub(crate) uploads: Vec<(String, Jid, PathBuf)>,
     pub(crate) awaiting_disco_bookmarks_type: bool,
+    pub(crate) avatar_store: Option<AvatarStore<AS>>,
 }
 
-impl<C: ServerConnector> Agent<C> {
+impl<AS: AvatarStoreBackend, C: ServerConnector> Agent<AS, C> {
     pub async fn disconnect(&mut self) -> Result<(), Error> {
         self.client.send_end().await
     }
@@ -97,7 +100,7 @@ impl<C: ServerConnector> Agent<C> {
     ///
     /// - `Some(events)` if there are new events; multiple may be returned at once.
     /// - `None` if the underlying stream is closed.
-    pub async fn wait_for_events(&mut self) -> Option<Vec<Event>> {
+    pub async fn wait_for_events(&mut self) -> Option<Vec<Event<AS::Key>>> {
         event_loop::wait_for_events(self).await
     }
 

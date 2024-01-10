@@ -4,6 +4,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+use crate::avatar_store::AvatarStoreBackend;
 use tokio_xmpp::connect::ServerConnector;
 use tokio_xmpp::{
     parsers::{
@@ -24,8 +25,8 @@ use crate::Agent;
 // FIXME: To be removed in the future
 // The server doesn't return disco#info feature when querying the account
 // so we add it manually because we know it's true
-pub async fn handle_disco_info_result_payload<C: ServerConnector>(
-    agent: &mut Agent<C>,
+pub async fn handle_disco_info_result_payload<AS: AvatarStoreBackend, C: ServerConnector>(
+    agent: &mut Agent<AS, C>,
     payload: Element,
     from: Jid,
 ) {
@@ -60,8 +61,8 @@ pub async fn handle_disco_info_result_payload<C: ServerConnector>(
     }
 }
 
-pub async fn handle_disco_info_result<C: ServerConnector>(
-    agent: &mut Agent<C>,
+pub async fn handle_disco_info_result<AS: AvatarStoreBackend, C: ServerConnector>(
+    agent: &mut Agent<AS, C>,
     disco: DiscoInfoResult,
     from: Jid,
 ) {

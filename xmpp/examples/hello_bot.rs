@@ -88,7 +88,7 @@ async fn main() -> Result<(), Option<()>> {
                         jid, nick, time_info.received, body.0
                     );
                 }
-                Event::AvatarRetrieved(jid, path) => {
+                Event::AvatarUpdated(jid, path) => {
                     println!("Received avatar for {} in {}.", jid, path);
                 }
                 _ => (),
