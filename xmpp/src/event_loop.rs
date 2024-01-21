@@ -4,8 +4,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-use futures::StreamExt;
-use tokio_xmpp::connect::ServerConnector;
 use tokio_xmpp::{
     parsers::{
         disco::DiscoInfoQuery, iq::Iq, message::Message, presence::Presence, roster::Roster,
@@ -21,7 +19,7 @@ use crate::{iq, message, presence, Agent, Event};
 ///
 /// - `Some(events)` if there are new events; multiple may be returned at once.
 /// - `None` if the underlying stream is closed.
-pub async fn wait_for_events<C: ServerConnector>(agent: &mut Agent<C>) -> Option<Vec<Event>> {
+pub async fn wait_for_events(agent: &mut Agent) -> Option<Vec<Event>> {
     if let Some(event) = agent.client.next().await {
         let mut events = Vec::new();
 
@@ -29,7 +27,7 @@ pub async fn wait_for_events<C: ServerConnector>(agent: &mut Agent<C>) -> Option
             TokioXmppEvent::Online { resumed: false, .. } => {
                 let presence =
                     presence::send::make_initial_presence(&agent.disco, &agent.node).into();
-                let _ = agent.client.send_stanza(presence).await;
+                let _ = agent.send_stanza(presence).await;
                 events.push(Event::Online);
                 // TODO: only send this when the ContactList feature is enabled.
                 let iq = Iq::from_get(
@@ -40,11 +38,11 @@ pub async fn wait_for_events<C: ServerConnector>(agent: &mut Agent<C>) -> Option
                     },
                 )
                 .into();
-                let _ = agent.client.send_stanza(iq).await;
+                let _ = agent.send_stanza(iq).await;
 
                 // Query account disco to know what bookmarks spec is used
                 let iq = Iq::from_get("disco-account", DiscoInfoQuery { node: None }).into();
-                let _ = agent.client.send_stanza(iq).await;
+                let _ = agent.send_stanza(iq).await;
                 agent.awaiting_disco_bookmarks_type = true;
             }
             TokioXmppEvent::Online { resumed: true, .. } => {}

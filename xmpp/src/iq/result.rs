@@ -4,7 +4,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-use tokio_xmpp::connect::ServerConnector;
 use tokio_xmpp::{
     jid::Jid,
     minidom::Element,
@@ -13,8 +12,8 @@ use tokio_xmpp::{
 
 use crate::{disco, pubsub, upload, Agent, Event};
 
-pub async fn handle_iq_result<C: ServerConnector>(
-    agent: &mut Agent<C>,
+pub async fn handle_iq_result(
+    agent: &mut Agent,
     events: &mut Vec<Event>,
     from: Jid,
     _to: Option<Jid>,
@@ -23,7 +22,7 @@ pub async fn handle_iq_result<C: ServerConnector>(
 ) {
     // TODO: move private iqs like this one somewhere else, for
     // security reasons.
-    if payload.is("query", ns::ROSTER) && from == agent.client.bound_jid().unwrap().to_bare() {
+    if payload.is("query", ns::ROSTER) && from == agent.bound_jid().unwrap().to_bare() {
         let roster = Roster::try_from(payload).unwrap();
         for item in roster.items.into_iter() {
             events.push(Event::ContactAdded(item));

@@ -4,7 +4,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-use std::sync::{Arc, RwLock};
 use tokio_xmpp::connect::ServerConnector;
 use tokio_xmpp::{
     jid::{BareJid, Jid},
@@ -15,7 +14,7 @@ use tokio_xmpp::{
     AsyncClient as TokioXmppClient, AsyncConfig,
 };
 
-use crate::{Agent, ClientFeature};
+use crate::{Agent, ClientFeature, Error};
 
 #[derive(Debug)]
 pub enum ClientType {
@@ -135,7 +134,7 @@ impl<C: ServerConnector> ClientBuilder<'_, C> {
         }
     }
 
-    pub fn build(self) -> Agent<C> {
+    pub fn build(self) -> Result<Agent, Error> {
         let jid: Jid = if let Some(resource) = &self.resource {
             self.jid.with_resource_str(resource).unwrap().into()
         } else {
@@ -152,10 +151,10 @@ impl<C: ServerConnector> ClientBuilder<'_, C> {
     }
 
     // This function is meant to be used for testing build
-    pub(crate) fn build_impl(self, client: TokioXmppClient<C>) -> Agent<C> {
+    pub(crate) fn build_impl(self, client: TokioXmppClient<C>) -> Result<Agent, Error> {
         let disco = self.make_disco();
         let node = self.website;
 
-        Agent::new(client, default_nick, lang, disco, node)
+        Agent::new(client, self.default_nick, self.lang, disco, node)
     }
 }

@@ -16,7 +16,7 @@ pub trait ServerConnectorError: std::error::Error + Sync + Send {}
 /// Trait called to connect to an XMPP server, perhaps called multiple times
 pub trait ServerConnector: Clone + core::fmt::Debug + Send + Unpin + 'static {
     /// The type of Stream this ServerConnector produces
-    type Stream: AsyncReadAndWrite;
+    type Stream: AsyncReadAndWrite + core::fmt::Debug;
     /// Error type to return
     type Error: ServerConnectorError;
     /// This must return the connection ready to login, ie if starttls is involved, after TLS has been started, and then after the <stream headers are exchanged

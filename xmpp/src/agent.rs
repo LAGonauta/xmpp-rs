@@ -4,8 +4,11 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
+
+use tokio::sync::{mpsc, oneshot};
 use tokio_xmpp::connect::ServerConnector;
 pub use tokio_xmpp::parsers;
 use tokio_xmpp::parsers::{disco::DiscoInfoResult, message::MessageType};
@@ -15,39 +18,76 @@ pub use tokio_xmpp::{
     AsyncClient as TokioXmppClient,
 };
 
-use crate::{event_loop, message, muc, upload, Error, Event, RoomNick};
+use crate::stream::{xml_stream_worker, IqRequest, IqResponse, NonTransactional, Request};
+use crate::{message, muc, upload, Error, RoomNick};
 
-pub struct Agent<C: ServerConnector> {
-    pub(crate) client: TokioXmppClient<C>,
+#[derive(Debug)]
+pub struct Agent {
+    // pub(crate) client: TokioXmppClient<C>,
+    boundjid: Jid,
     pub(crate) default_nick: Arc<RwLock<String>>,
     pub(crate) lang: Arc<Vec<String>>,
     pub(crate) disco: DiscoInfoResult,
     pub(crate) node: String,
     pub(crate) uploads: Vec<(String, Jid, PathBuf)>,
     pub(crate) awaiting_disco_bookmarks_type: bool,
+    cmdq: mpsc::UnboundedSender<Request>,
+    miscq: mpsc::UnboundedSender<NonTransactional>,
 }
 
-impl<C: ServerConnector> Agent<C> {
-    async fn new(
-        client: TokioXmppClient,
+impl Agent {
+    pub(crate) fn new<C: ServerConnector>(
+        client: TokioXmppClient<C>,
         default_nick: String,
-        lang: String,
-        diso: DiscoInfoResult,
+        lang: Vec<String>,
+        disco: DiscoInfoResult,
         node: String,
-    ) -> Agent {
-        Agent {
-            client,
+    ) -> Result<Agent, Error> {
+        let (cmdtx, cmdrx) = mpsc::unbounded_channel();
+        let (misctx, miscrx) = mpsc::unbounded_channel();
+        let _ = tokio::spawn(xml_stream_worker(client, cmdrx, miscrx));
+
+        Ok(Agent {
+            cmdq: cmdtx,
+            miscq: misctx,
+            // client,
+            boundjid: Jid::new("foo@bar/meh").unwrap(),
             default_nick: Arc::new(RwLock::new(default_nick)),
             lang: Arc::new(lang),
             disco,
             node,
             uploads: Vec::new(),
             awaiting_disco_bookmarks_type: false,
-        }
+        })
+    }
+
+    pub async fn send_stanza(&mut self, _stanza: Element) -> Result<(), Error> {
+        Ok(())
+    }
+
+    pub async fn send_iq(&self, req: IqRequest) -> io::Result<IqResponse> {
+        let (tx, rx) = oneshot::channel();
+        let req = Request::SendIq {
+            to: req.to,
+            data: req.data,
+            response: tx,
+        };
+        let _ = Ok::<(), Error>(self.cmdq.send(req).unwrap());
+        Ok(rx.await.unwrap()?)
     }
 
     pub async fn disconnect(&mut self) -> Result<(), Error> {
-        self.client.send_end().await
+        let (tx, rx) = oneshot::channel();
+        let req = Request::Disconnect { response: tx };
+        let _ = Ok::<(), io::Error>(self.cmdq.send(req).unwrap());
+        Ok(rx.await.unwrap()?)
+    }
+
+    /// Get the bound jid of the client.
+    ///
+    /// If the client is not connected, this will be None.
+    pub fn bound_jid(&self) -> Option<&Jid> {
+        Some(&self.boundjid)
     }
 
     pub async fn join_room(
@@ -102,24 +142,7 @@ impl<C: ServerConnector> Agent<C> {
         muc::private_message::send_room_private_message(self, room, recipient, lang, text).await
     }
 
-    /// Wait for new events.
-    ///
-    /// # Returns
-    ///
-    /// - `Some(events)` if there are new events; multiple may be returned at once.
-    /// - `None` if the underlying stream is closed.
-    pub async fn wait_for_events(&mut self) -> Option<Vec<Event>> {
-        event_loop::wait_for_events(self).await
-    }
-
     pub async fn upload_file_with(&mut self, service: &str, path: &Path) {
         upload::send::upload_file_with(self, service, path).await
-    }
-
-    /// Get the bound jid of the client.
-    ///
-    /// If the client is not connected, this will be None.
-    pub fn bound_jid(&self) -> Option<&Jid> {
-        self.client.bound_jid()
     }
 }

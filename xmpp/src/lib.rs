@@ -16,23 +16,25 @@ pub mod agent;
 pub mod builder;
 pub mod delay;
 pub mod disco;
+pub mod error;
 pub mod event;
-pub mod event_loop;
+// pub mod event_loop;
 pub mod feature;
 pub mod iq;
 pub mod message;
 pub mod muc;
 pub mod presence;
 pub mod pubsub;
+mod stream;
 pub mod upload;
 
 // Module re-exports
 pub use agent::Agent;
 pub use builder::{ClientBuilder, ClientType};
+pub use error::Error;
 pub use event::Event;
 pub use feature::ClientFeature;
 
-pub type Error = tokio_xmpp::Error;
 pub type Id = Option<String>;
 pub type RoomNick = String;
 

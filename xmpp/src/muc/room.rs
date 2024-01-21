@@ -4,7 +4,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-use tokio_xmpp::connect::ServerConnector;
 use tokio_xmpp::{
     jid::BareJid,
     parsers::{
@@ -15,8 +14,8 @@ use tokio_xmpp::{
 
 use crate::{Agent, RoomNick};
 
-pub async fn join_room<C: ServerConnector>(
-    agent: &mut Agent<C>,
+pub async fn join_room(
+    agent: &mut Agent,
     room: BareJid,
     nick: Option<String>,
     password: Option<String>,
@@ -33,7 +32,7 @@ pub async fn join_room<C: ServerConnector>(
     let mut presence = Presence::new(PresenceType::None).with_to(room_jid);
     presence.add_payload(muc);
     presence.set_status(String::from(lang), String::from(status));
-    let _ = agent.client.send_stanza(presence.into()).await;
+    let _ = agent.send_stanza(presence.into()).await;
 }
 
 /// Send a "leave room" request to the server (specifically, an "unavailable" presence stanza).
@@ -55,8 +54,8 @@ pub async fn join_room<C: ServerConnector>(
 /// * `nickname`: The nickname to use in the room.
 /// * `lang`: The language of the status message.
 /// * `status`: The status message to send.
-pub async fn leave_room<C: ServerConnector>(
-    agent: &mut Agent<C>,
+pub async fn leave_room(
+    agent: &mut Agent,
     room_jid: BareJid,
     nickname: RoomNick,
     lang: impl Into<String>,
@@ -76,7 +75,7 @@ pub async fn leave_room<C: ServerConnector>(
     presence.set_status(lang, status);
 
     // Send the presence stanza.
-    if let Err(e) = agent.client.send_stanza(presence.into()).await {
+    if let Err(e) = agent.send_stanza(presence.into()).await {
         // Report any errors to the log.
         error!("Failed to send leave room presence: {}", e);
     }

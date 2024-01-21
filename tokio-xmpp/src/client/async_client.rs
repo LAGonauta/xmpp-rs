@@ -1,5 +1,6 @@
 use futures::{sink::SinkExt, task::Poll, Future, Sink, Stream};
 use minidom::Element;
+use std::fmt;
 use std::mem::replace;
 use std::pin::Pin;
 use std::task::Context;
@@ -20,7 +21,8 @@ use crate::{Error, ProtocolError};
 ///
 /// This implements the `futures` crate's [`Stream`](#impl-Stream) and
 /// [`Sink`](#impl-Sink<Packet>) traits.
-pub struct Client<C: ServerConnector> {
+#[derive(Debug)]
+pub struct Client<C: ServerConnector + fmt::Debug> {
     config: Config<C>,
     state: ClientState<C::Stream>,
     reconnect: bool,
@@ -45,9 +47,25 @@ enum ClientState<S: AsyncReadAndWrite> {
     Connected(XMPPStream<S>),
 }
 
+impl<S: AsyncReadAndWrite> fmt::Debug for ClientState<S> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "ClientState::{}",
+            match self {
+                ClientState::Invalid => "Invalid",
+                ClientState::Disconnected => "Disconnected",
+                ClientState::Connecting(_) => "Connecting(_)",
+                ClientState::Connected(_) => "Connected(_)",
+            }
+        )
+    }
+}
+
 impl<C: ServerConnector> Client<C> {
     /// Start a new client given that the JID is already parsed.
     pub fn new_with_config(config: Config<C>) -> Self {
+        println!("MEH0: {:?}", config);
         let connect = tokio::spawn(client_login(
             config.server.clone(),
             config.jid.clone(),
@@ -120,6 +138,7 @@ impl<C: ServerConnector> Stream for Client<C> {
     ///
     /// ...for your client
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context) -> Poll<Option<Self::Item>> {
+        println!("BAZ0: State: {:?}", self.state);
         let state = replace(&mut self.state, ClientState::Invalid);
 
         match state {
@@ -140,6 +159,7 @@ impl<C: ServerConnector> Stream for Client<C> {
             }
             ClientState::Connecting(mut connect) => match Pin::new(&mut connect).poll(cx) {
                 Poll::Ready(Ok(Ok(stream))) => {
+                    println!("BAZ1");
                     let bound_jid = stream.jid.clone();
                     self.state = ClientState::Connected(stream);
                     Poll::Ready(Some(Event::Online {
@@ -148,14 +168,17 @@ impl<C: ServerConnector> Stream for Client<C> {
                     }))
                 }
                 Poll::Ready(Ok(Err(e))) => {
+                    println!("BAZ2");
                     self.state = ClientState::Disconnected;
                     return Poll::Ready(Some(Event::Disconnected(e.into())));
                 }
                 Poll::Ready(Err(e)) => {
+                    println!("BAZ3");
                     self.state = ClientState::Disconnected;
                     panic!("connect task: {}", e);
                 }
                 Poll::Pending => {
+                    println!("BAZ4");
                     self.state = ClientState::Connecting(connect);
                     Poll::Pending
                 }

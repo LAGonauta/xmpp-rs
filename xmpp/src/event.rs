@@ -4,17 +4,18 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-use tokio_xmpp::jid::BareJid;
+use crate::jid::BareJid;
 #[cfg(feature = "avatars")]
-use tokio_xmpp::jid::Jid;
+use crate::jid::Jid;
 use tokio_xmpp::parsers::{bookmarks2, message::Body, roster::Item as RosterItem};
+use tokio_xmpp::Error as TokioXmppError;
 
-use crate::{delay::StanzaTimeInfo, Error, Id, RoomNick};
+use crate::{delay::StanzaTimeInfo, Id, RoomNick};
 
 #[derive(Debug)]
 pub enum Event {
     Online,
-    Disconnected(Error),
+    Disconnected(TokioXmppError),
     ContactAdded(RosterItem),
     ContactRemoved(RosterItem),
     ContactChanged(RosterItem),
