@@ -23,6 +23,8 @@ pub mod message;
 pub mod muc;
 pub mod presence;
 pub mod pubsub;
+#[cfg(feature = "store")]
+pub mod store;
 pub mod upload;
 
 // Module re-exports
@@ -57,7 +59,7 @@ mod tests {
         #[cfg(feature = "avatars")]
         let client_builder = client_builder.enable_feature(ClientFeature::Avatars);
 
-        let mut agent = client_builder.build_impl(client);
+        let mut agent = client_builder.build_impl(client).await;
 
         while let Some(events) = agent.wait_for_events().await {
             assert!(match events[0] {

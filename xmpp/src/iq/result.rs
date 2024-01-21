@@ -28,7 +28,7 @@ pub async fn handle_iq_result<C: ServerConnector>(
             events.push(Event::ContactAdded(item));
         }
     } else if payload.is("pubsub", ns::PUBSUB) {
-        let new_events = pubsub::handle_iq_result(&from, payload);
+        let new_events = pubsub::handle_iq_result(agent, &from, payload).await;
         events.extend(new_events);
     } else if payload.is("slot", ns::HTTP_UPLOAD) {
         let new_events = upload::receive::handle_upload_result(&from, id, payload, agent).await;

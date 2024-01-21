@@ -14,6 +14,8 @@ use tokio_xmpp::{
     AsyncClient as TokioXmppClient, AsyncConfig, BareJid, Jid,
 };
 
+#[cfg(feature = "store")]
+use crate::store::{BlobStoreFS, BlobStoreInterface};
 use crate::{Agent, ClientFeature};
 
 #[derive(Debug)]
@@ -47,6 +49,8 @@ pub struct ClientBuilder<'a, C: ServerConnector> {
     disco: (ClientType, String),
     features: Vec<ClientFeature>,
     resource: Option<String>,
+    #[cfg(feature = "store")]
+    store: Option<Box<dyn BlobStoreInterface>>,
 }
 
 #[cfg(any(feature = "starttls-rust", feature = "starttls-native"))]
@@ -75,6 +79,8 @@ impl<C: ServerConnector> ClientBuilder<'_, C> {
             disco: (ClientType::default(), String::from("tokio-xmpp")),
             features: vec![],
             resource: None,
+            #[cfg(feature = "store")]
+            store: None,
         }
     }
 
@@ -101,6 +107,12 @@ impl<C: ServerConnector> ClientBuilder<'_, C> {
 
     pub fn set_lang(mut self, lang: Vec<String>) -> Self {
         self.lang = lang;
+        self
+    }
+
+    #[cfg(feature = "store")]
+    pub fn set_store(mut self, store: Box<dyn BlobStoreInterface>) -> Self {
+        self.store = Some(store);
         self
     }
 
@@ -134,7 +146,7 @@ impl<C: ServerConnector> ClientBuilder<'_, C> {
         }
     }
 
-    pub fn build(self) -> Agent<C> {
+    pub async fn build(self) -> Agent<C> {
         let jid: Jid = if let Some(resource) = &self.resource {
             self.jid.with_resource_str(resource).unwrap().into()
         } else {
@@ -147,11 +159,11 @@ impl<C: ServerConnector> ClientBuilder<'_, C> {
             server: self.server_connector.clone(),
         };
         let client = TokioXmppClient::new_with_config(config);
-        self.build_impl(client)
+        self.build_impl(client).await
     }
 
     // This function is meant to be used for testing build
-    pub(crate) fn build_impl(self, client: TokioXmppClient<C>) -> Agent<C> {
+    pub(crate) async fn build_impl(self, client: TokioXmppClient<C>) -> Agent<C> {
         let disco = self.make_disco();
         let node = self.website;
 
@@ -163,6 +175,13 @@ impl<C: ServerConnector> ClientBuilder<'_, C> {
             node,
             uploads: Vec::new(),
             awaiting_disco_bookmarks_type: false,
+            #[cfg(feature = "store")]
+            store: if let Some(store) = self.store {
+                store
+            } else {
+                let (_, client_name) = &self.disco;
+                Box::new(BlobStoreFS::from_standards(client_name).await.unwrap())
+            },
         }
     }
 }
