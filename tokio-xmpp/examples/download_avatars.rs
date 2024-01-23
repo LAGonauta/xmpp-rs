@@ -68,16 +68,18 @@ async fn main() {
                                         .with_to(iq.from.unwrap());
                                     client.send_stanza(iq.into()).await.unwrap();
                                 }
-                                Err(err) => client
-                                    .send_stanza(make_error(
-                                        iq.from.unwrap(),
-                                        iq.id,
-                                        ErrorType::Modify,
-                                        DefinedCondition::BadRequest,
-                                        &format!("{}", err),
-                                    ))
-                                    .await
-                                    .unwrap(),
+                                Err(err) => {
+                                    client
+                                        .send_stanza(make_error(
+                                            iq.from.unwrap(),
+                                            iq.id,
+                                            ErrorType::Modify,
+                                            DefinedCondition::BadRequest,
+                                            &format!("{}", err),
+                                        ))
+                                        .await
+                                        .unwrap();
+                                }
                             }
                         } else {
                             // We MUST answer unhandled get iqs with a service-unavailable error.
