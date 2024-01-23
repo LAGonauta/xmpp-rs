@@ -7,22 +7,38 @@
 use tokio_xmpp::connect::ServerConnector;
 use tokio_xmpp::{
     parsers::message::{Body, Message, MessageType},
-    Jid,
+    Error, Jid,
 };
 
 use crate::Agent;
 
+/// Send a message to a given recipient.
+///
+/// Returns the generated message ID.
+///
+/// # Arguments
+///
+/// * `agent`:     The agent to use to send the message.
+/// * `recipient`: The JID of the recipient.
+/// * `type_`: The type of message to send.
+///            For a message to a MUC room, this should be `MessageType::Groupchat`.
+///            For a private message to a MUC room member or regular contact,
+///            this should be `MessageType::Chat`.
+/// * `lang`:  The language of the message. (See IETF RFC 5646)
+/// * `text`:  The text of the message.
+///
+/// Returns the generated message ID, or an error if the message could not be sent.
 pub async fn send_message<C: ServerConnector>(
     agent: &mut Agent<C>,
     recipient: Jid,
     type_: MessageType,
     lang: &str,
     text: &str,
-) {
+) -> Result<String, Error> {
     let mut message = Message::new(Some(recipient));
     message.type_ = type_;
     message
         .bodies
         .insert(String::from(lang), Body(String::from(text)));
-    let _ = agent.client.send_stanza(message.into()).await;
+    agent.client.send_stanza(message.into()).await
 }

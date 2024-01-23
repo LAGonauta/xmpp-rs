@@ -77,7 +77,8 @@ async fn main() -> Result<(), Option<()>> {
                     println!("Joined room {}.", jid);
                     client
                         .send_message(Jid::Bare(jid), MessageType::Groupchat, "en", "Hello world!")
-                        .await;
+                        .await
+                        .expect("Could not send message.");
                 }
                 Event::RoomLeft(jid) => {
                     println!("Left room {}.", jid);
