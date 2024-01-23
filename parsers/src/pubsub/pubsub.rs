@@ -4,9 +4,11 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-use crate::data_forms::DataForm;
+use crate::data_forms::{DataForm, DataFormType, Field};
 use crate::iq::{IqGetPayload, IqResultPayload, IqSetPayload};
 use crate::ns;
+use crate::pubsub::access_model::AccessModel;
+use crate::pubsub::send_last_published::SendLastPublished;
 use crate::pubsub::{
     AffiliationAttribute, Item as PubSubItem, NodeName, Subscription, SubscriptionId,
 };
@@ -149,6 +151,43 @@ generate_element!(
         form: Option<DataForm> = ("x", DATA_FORMS) => DataForm
     ]
 );
+
+impl PublishOptions {
+    /// Create a new PublishOptions, containing a submission of [publish-options form](http://jabber.org/protocol/pubsub#publish-options).
+    ///
+    /// # Arguments:
+    /// * `persist_items`: Whether to persist the items even if no subscribers are present.
+    /// * `max_items`: How many items to keep. (None for no specific limit; "max")
+    /// * `send_last_published_item`: Whether to send the last-published item when subscribing.
+    /// * `access_model`: The access model to use.
+    pub fn new(
+        persist_items: bool,
+        max_items: Option<usize>,
+        send_last_published_item: SendLastPublished,
+        access_model: AccessModel,
+    ) -> Self {
+        Self {
+            form: Some(DataForm::new(
+                DataFormType::Submit,
+                "http://jabber.org/protocol/pubsub#publish-options",
+                vec![
+                    Field::text_single("pubsub#persist_items", &persist_items.to_string()),
+                    Field::text_single(
+                        "pubsub#max_items",
+                        &max_items
+                            .map(|n| n.to_string())
+                            .unwrap_or("max".to_string()),
+                    ),
+                    Field::text_single(
+                        "pubsub#send_last_published_item",
+                        &send_last_published_item.to_string(),
+                    ),
+                    Field::text_single("pubsub#access_model", &access_model.to_string()),
+                ],
+            )),
+        }
+    }
+}
 
 generate_attribute!(
     /// Whether a retract request should notify subscribers or not.
