@@ -6,7 +6,9 @@
 
 use crate::Id;
 
+pub mod infer_context;
 pub mod receive;
+pub mod retract;
 pub mod send;
 
 /// A message ID for a message in a MUC room.

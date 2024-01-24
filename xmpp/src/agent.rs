@@ -11,7 +11,8 @@ pub use tokio_xmpp::parsers;
 use tokio_xmpp::parsers::{disco::DiscoInfoResult, message::MessageType};
 pub use tokio_xmpp::{AsyncClient as TokioXmppClient, BareJid, Element, FullJid, Jid};
 
-use crate::{event_loop, message, muc, upload, Error, Event, RoomNick};
+use crate::message::MucMessageId;
+use crate::{event_loop, message, muc, upload, Error, Event, Id, RoomNick};
 
 pub struct Agent<C: ServerConnector> {
     pub(crate) client: TokioXmppClient<C>,
@@ -118,6 +119,41 @@ impl<C: ServerConnector> Agent<C> {
         text: &str,
     ) -> Result<String, tokio_xmpp::Error> {
         muc::private_message::send_room_private_message(self, room, recipient, lang, text).await
+    }
+
+    /// Request a message retraction according to XEP-0424
+    ///
+    /// # Arguments
+    /// * `recipient`: The JID of the recipient of the message to retract.
+    /// * `to_retract_id`: The ID of the message to retract.
+    ///
+    /// # Panics
+    /// This method panics if the stanza could not be sent.
+    ///
+    /// The future completes once the retraction request has been sent.
+    pub async fn request_retraction(&mut self, recipient: Jid, to_retract_id: Id) {
+        message::retract::request_retraction(self, recipient, to_retract_id).await
+    }
+
+    /// Request a message retraction according to XEP-0424.
+    ///
+    /// Note: this is for the user's own messages, not for moderating messages in a MUC room.
+    ///
+    /// # Arguments
+    /// * `agent`: The agent to use to send the retraction request.
+    /// * `recipient`: The JID of the recipient of the message to retract.
+    /// * `to_retract_id`: The ID of the message to retract.
+    ///
+    /// # Panics
+    /// This method panics if the stanza could not be sent.
+    ///
+    /// The future completes once the retraction request has been sent.
+    pub async fn request_retraction_in_groupchat(
+        &mut self,
+        recipient: Jid,
+        to_retract_id: &MucMessageId,
+    ) {
+        message::retract::request_retraction_in_groupchat(self, recipient, to_retract_id).await
     }
 
     /// Wait for new events.
