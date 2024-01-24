@@ -68,5 +68,19 @@ pub enum Event {
     /// then the message is an echo of a message sent by the client.
     RoomPrivateMessage(MucMessageId, BareJid, RoomNick, Body, StanzaTimeInfo),
     ServiceMessage(Id, BareJid, Body, StanzaTimeInfo),
+    /// A message in a room was retracted.
+    /// - The [`Id`] is the ID of the message that was retracted.
+    /// - The [`BareJid`] is the JID of the contact who retracted the message.
+    ChatMessageRetracted(Id, BareJid),
+    /// A message in a MUC was retracted.
+    /// - The [`MucMessageId`] is the ID of the message that was retracted.
+    /// - The BareJid is the JID of the room where the message was retracted.
+    /// - The RoomNick is the nickname of the user who retracted the message.
+    RoomMessageRetracted(MucMessageId, BareJid, RoomNick),
+    /// A private message in a MUC was retracted.
+    /// - The [`MucMessageId`] is the ID of the message that was retracted.
+    /// - The BareJid is the JID of the room where the message was retracted.
+    /// - The RoomNick is the nickname of the user who retracted the message.
+    RoomPrivateMessageRetracted(MucMessageId, BareJid, RoomNick),
     HttpUploadedFile(String),
 }
