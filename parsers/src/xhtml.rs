@@ -106,7 +106,7 @@ impl From<XhtmlIm> for Element {
 
 /// A child node of a <body> element.
 #[derive(Debug, Clone)]
-enum Child {
+pub enum Child {
     /// An XHTML-IM tag.
     Tag(Tag),
     /// A text node.
@@ -125,15 +125,15 @@ impl Child {
 
 /// A CSS property.
 #[derive(Debug, Clone)]
-struct Property {
+pub struct Property {
     /// The name of the property.
-    key: String,
+    pub key: String,
     /// The value of the property.
-    value: String,
+    pub value: String,
 }
 
 /// A CSS style attribute value, as a list of properties.
-type Css = Vec<Property>;
+pub type Css = Vec<Property>;
 
 fn get_style_string(style: Css) -> Option<String> {
     let mut result = vec![];
@@ -148,13 +148,13 @@ fn get_style_string(style: Css) -> Option<String> {
 
 /// An html body (as part of an XMPP message, under a <html> element).
 #[derive(Debug, Clone)]
-struct Body {
+pub struct Body {
     /// The CSS style of the body.
-    style: Css,
+    pub style: Css,
     /// The language of the body.
-    xml_lang: Option<String>,
+    pub xml_lang: Option<String>,
     /// The children of this body.
-    children: Vec<Child>,
+    pub children: Vec<Child>,
 }
 
 impl TryFrom<Element> for Body {
@@ -189,7 +189,7 @@ impl From<Body> for Element {
 
 /// An xhtml tag.
 #[derive(Debug, Clone)]
-enum Tag {
+pub enum Tag {
     /// An <a> (link/anchor) tag.
     A {
         /// The link target.
