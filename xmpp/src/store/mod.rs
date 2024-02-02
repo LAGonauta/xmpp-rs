@@ -6,7 +6,9 @@
 //! - [blob] contains binary storage
 
 pub mod blob;
-pub use blob::{BlobEntry, BlobStoreFS, BlobStoreInterface, BlobTable, BlobTableInterface};
+pub use blob::{
+    BlobEntry, BlobStoreFS, BlobStoreInterface, BlobTable, BlobTableInterface, TABLE_AVATAR,
+};
 
 /// Any error when loading/saving data with a data store.
 #[derive(Debug)]

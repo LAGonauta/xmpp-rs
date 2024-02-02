@@ -5,7 +5,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use crate::{
-    store::{BlobEntry, BlobTable, StoreError},
+    store::{BlobEntry, StoreError, TABLE_AVATAR},
     Agent, Event,
 };
 use tokio_xmpp::connect::ServerConnector;
@@ -33,12 +33,12 @@ pub(crate) async fn handle_metadata_pubsub_event<C: ServerConnector>(
         if payload.is("metadata", ns::AVATAR_METADATA) {
             match Metadata::try_from(payload) {
                 Ok(metadata) => {
-                    if let Some(avatar_store) = agent.store.table_option(&BlobTable::Avatar).await {
+                    if let Some(avatar_store) = agent.store.table_option(&TABLE_AVATAR).await {
                         for info in metadata.infos {
                             let avatar_id = info.id.to_hex();
                             // Check if entry exists
                             if let Ok(true) = avatar_store.has(&avatar_id).await {
-                                let entry = BlobTable::Avatar.entry(&avatar_id);
+                                let entry = BlobEntry::new(TABLE_AVATAR, avatar_id);
                                 events.push(Event::AvatarRetrieved(from.clone(), entry));
                             } else {
                                 let iq = download_avatar(from);
@@ -127,7 +127,7 @@ pub async fn try_save_avatar<C: ServerConnector>(
         return Ok(Err(data_hash));
     }
 
-    let entry = BlobEntry::new(BlobTable::Avatar, sha1_hash.to_string());
+    let entry = BlobEntry::new(TABLE_AVATAR, sha1_hash.to_string());
     agent.store.set_in_table(&entry, data).await?;
 
     Ok(Ok(entry))

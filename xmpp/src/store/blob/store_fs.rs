@@ -43,7 +43,7 @@ impl BlobStoreFS {
 
     #[allow(dead_code)]
     async fn len(&self, entry: &BlobEntry) -> Result<u64, StoreError> {
-        let path = self.basedir.join(entry.table.as_str()).join(&entry.key);
+        let path = self.basedir.join(entry.table).join(&entry.key);
         let metadata = fs::metadata(path).await?;
         Ok(metadata.len())
     }
@@ -57,7 +57,7 @@ impl BlobStoreFS {
 #[async_trait::async_trait]
 impl BlobStoreInterface for BlobStoreFS {
     async fn table(&self, table: &BlobTable) -> Result<Box<dyn BlobTableInterface>, StoreError> {
-        let store = BlobStoreFS::new(self.basedir.join(table.as_str())).await?;
+        let store = BlobStoreFS::new(self.basedir.join(table)).await?;
         Ok(Box::new(store))
     }
 }
@@ -122,7 +122,7 @@ impl<'a> BlobTableInterface<'a> for BlobStoreFS {
 
 #[cfg(test)]
 mod tests {
-    use crate::store::{BlobEntry, BlobStoreFS, BlobStoreInterface, BlobTable};
+    use crate::store::{BlobEntry, BlobStoreFS, BlobStoreInterface, TABLE_AVATAR};
     use std::path::PathBuf;
     use temp_dir::TempDir;
 
@@ -130,7 +130,7 @@ mod tests {
     async fn blob_store_fs_entry() {
         let temp_dir = PathBuf::from(TempDir::new().unwrap().path());
         let mut store = BlobStoreFS::new(temp_dir.clone()).await.unwrap();
-        let entry = BlobEntry::new(BlobTable::Avatar, "foo".to_string());
+        let entry = BlobEntry::new(TABLE_AVATAR, "foo".to_string());
         store.set_in_table(&entry, &vec![1, 2, 3, 4]).await.unwrap();
         assert_eq!(
             *vec!(1, 2, 3, 4),
@@ -144,7 +144,7 @@ mod tests {
         let temp_dir = PathBuf::from(TempDir::new().unwrap().path());
         println!("{:?}", temp_dir);
         let store = BlobStoreFS::new(temp_dir.clone()).await.unwrap();
-        let mut avatars = store.table(&BlobTable::Avatar).await.unwrap();
+        let mut avatars = store.table(&TABLE_AVATAR).await.unwrap();
         avatars.set("foo", &vec![1, 2, 3, 4]).await.unwrap();
         assert_eq!(*vec!(1, 2, 3, 4), *avatars.get("foo").await.unwrap());
         tokio::fs::remove_dir_all(temp_dir).await.unwrap();
@@ -154,7 +154,7 @@ mod tests {
     async fn blob_store_fs_escape() {
         let temp_dir = PathBuf::from(TempDir::new().unwrap().path());
         let store = BlobStoreFS::new(temp_dir.clone()).await.unwrap();
-        let mut avatars = store.table(&BlobTable::Avatar).await.unwrap();
+        let mut avatars = store.table(&TABLE_AVATAR).await.unwrap();
         avatars.set("foo", &vec![1, 2, 3, 4]).await.unwrap();
         avatars.set("/etc/passwd", &vec![1, 3, 1, 2]).await.unwrap();
 
