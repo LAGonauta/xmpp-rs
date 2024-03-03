@@ -90,7 +90,7 @@ impl<C: ServerConnector> Agent<C> {
         event_loop::wait_for_events(self).await
     }
 
-    pub async fn upload_file_with(&mut self, service: &str, path: &Path) {
+    pub async fn upload_file_with(&mut self, service: Jid, path: &Path) {
         upload::send::upload_file_with(self, service, path).await
     }
 
