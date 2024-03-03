@@ -38,7 +38,7 @@ impl<C: ServerConnector> Agent<C> {
     ) {
         // Use the provided nickname, or the default if none.
         let nick = nick.unwrap_or_else(|| self.default_nick.read().unwrap().to_string());
-        muc::room::join_room(self, room, &nick, password, lang, status).await
+        muc::room::join_room(&mut self.client, room, &nick, password, lang, status).await
     }
 
     /// Request to leave a chatroom.

@@ -14,10 +14,10 @@ use tokio_xmpp::{
 };
 
 use crate::agent::TokioXmppClient;
-use crate::{Agent, RoomNick};
+use crate::RoomNick;
 
 pub async fn join_room<C: ServerConnector>(
-    agent: &mut Agent<C>,
+    client: &mut TokioXmppClient<C>,
     room: BareJid,
     nick: &String,
     password: Option<String>,
@@ -25,7 +25,7 @@ pub async fn join_room<C: ServerConnector>(
     status: &str,
 ) {
     let presence = create_muc_join_presence_stanza(room, password, lang, status, nick);
-    let _ = agent.client.send_stanza(presence.into()).await;
+    let _ = client.send_stanza(presence.into()).await;
 }
 
 /// Create a Presence stanza for joining a MUC room with a specific nickname.
