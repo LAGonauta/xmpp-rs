@@ -57,7 +57,7 @@ impl<C: ServerConnector> Agent<C> {
         lang: impl Into<String>,
         status: impl Into<String>,
     ) {
-        muc::room::leave_room(self, room_jid, nickname, lang, status).await
+        muc::room::leave_room(&mut self.client, room_jid, nickname, lang, status).await
     }
 
     pub async fn send_message(

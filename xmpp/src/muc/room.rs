@@ -14,6 +14,7 @@ use tokio_xmpp::{
 };
 
 use crate::{Agent, RoomNick};
+use crate::agent::TokioXmppClient;
 
 pub async fn join_room<C: ServerConnector>(
     agent: &mut Agent<C>,
@@ -82,12 +83,13 @@ pub fn create_muc_join_presence_stanza(
 ///
 /// # Arguments
 ///
+/// * `client`: The XMPP client to use to send the status message.
 /// * `room_jid`: The JID of the room to leave.
 /// * `nickname`: The nickname to use in the room.
 /// * `lang`: The language of the status message.
 /// * `status`: The status message to send.
 pub async fn leave_room<C: ServerConnector>(
-    agent: &mut Agent<C>,
+    client: &mut TokioXmppClient<C>,
     room_jid: BareJid,
     nickname: RoomNick,
     lang: impl Into<String>,
@@ -96,7 +98,7 @@ pub async fn leave_room<C: ServerConnector>(
     let presence = create_muc_leave_room_status(room_jid, nickname, lang, status);
 
     // Send the presence stanza.
-    if let Err(e) = agent.client.send_stanza(presence.into()).await {
+    if let Err(e) = client.send_stanza(presence.into()).await {
         // Report any errors to the log.
         error!("Failed to send leave room presence: {}", e);
     }
