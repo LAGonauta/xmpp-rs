@@ -10,10 +10,10 @@ use tokio_xmpp::{
     Jid,
 };
 
-use crate::Agent;
+use crate::agent::TokioXmppClient;
 
 pub async fn send_message<C: ServerConnector>(
-    agent: &mut Agent<C>,
+    client: &mut TokioXmppClient<C>,
     recipient: Jid,
     type_: MessageType,
     lang: &str,
@@ -24,5 +24,5 @@ pub async fn send_message<C: ServerConnector>(
     message
         .bodies
         .insert(String::from(lang), Body(String::from(text)));
-    let _ = agent.client.send_stanza(message.into()).await;
+    let _ = client.send_stanza(message.into()).await;
 }

@@ -67,7 +67,7 @@ impl<C: ServerConnector> Agent<C> {
         lang: &str,
         text: &str,
     ) {
-        message::send::send_message(self, recipient, type_, lang, text).await
+        message::send::send_message(&mut self.client, recipient, type_, lang, text).await
     }
 
     pub async fn send_room_private_message(
