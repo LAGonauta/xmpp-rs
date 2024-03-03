@@ -93,6 +93,28 @@ pub async fn leave_room<C: ServerConnector>(
     lang: impl Into<String>,
     status: impl Into<String>,
 ) {
+    let presence = create_muc_leave_room_status(room_jid, nickname, lang, status);
+
+    // Send the presence stanza.
+    if let Err(e) = agent.client.send_stanza(presence.into()).await {
+        // Report any errors to the log.
+        error!("Failed to send leave room presence: {}", e);
+    }
+}
+
+/// Create a Presence stanza for leaving a MUC room that we're in with a specific nickname.
+///
+/// # Arguments
+/// - `room_jid`: The JID of the room to leave.
+/// - `nickname`: The nickname we are present in the room with.
+/// - `lang`: The language of the status message.
+/// - `status`: The status message to send.
+pub fn create_muc_leave_room_status(
+    room_jid: BareJid,
+    nickname: RoomNick,
+    lang: impl Into<String> + Sized,
+    status: impl Into<String> + Sized,
+) -> Presence {
     // XEP-0045 specifies that, to leave a room, the client must send a presence stanza
     // with type="unavailable".
     let mut presence = Presence::new(PresenceType::Unavailable).with_to(
@@ -105,10 +127,5 @@ pub async fn leave_room<C: ServerConnector>(
     // TODO: Should this be optional? The XEP says "MAY", but the method signature requires the arguments.
     // XEP-0045: "The occupant MAY include normal <status/> information in the unavailable presence stanzas"
     presence.set_status(lang, status);
-
-    // Send the presence stanza.
-    if let Err(e) = agent.client.send_stanza(presence.into()).await {
-        // Report any errors to the log.
-        error!("Failed to send leave room presence: {}", e);
-    }
+    presence
 }
