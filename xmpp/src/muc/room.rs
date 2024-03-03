@@ -13,19 +13,18 @@ use tokio_xmpp::{
     BareJid,
 };
 
-use crate::{Agent, RoomNick};
 use crate::agent::TokioXmppClient;
+use crate::{Agent, RoomNick};
 
 pub async fn join_room<C: ServerConnector>(
     agent: &mut Agent<C>,
     room: BareJid,
-    nick: Option<String>,
+    nick: &String,
     password: Option<String>,
     lang: &str,
     status: &str,
 ) {
-    let nick = nick.unwrap_or_else(|| agent.default_nick.read().unwrap().clone());
-    let presence = create_muc_join_presence_stanza(room, password, lang, status, &nick);
+    let presence = create_muc_join_presence_stanza(room, password, lang, status, nick);
     let _ = agent.client.send_stanza(presence.into()).await;
 }
 
