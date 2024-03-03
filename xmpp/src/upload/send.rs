@@ -34,3 +34,26 @@ pub async fn upload_file_with<C: ServerConnector>(
         .push((String::from("upload1"), to, path.to_path_buf()));
     agent.client.send_stanza(request.into()).await.unwrap();
 }
+
+/// Create a SlotRequest for a file, representing a request for a URL to upload the file to.
+///
+/// Note: this function is async because it accesses the file system to read the file's metadata.
+///
+/// # Arguments
+/// - `path`: The path to the file to upload.
+async fn slotslot_request_for_file(path: &Path) -> SlotRequest {
+
+    // Extract the file's name.
+    let name = path.file_name().unwrap().to_str().unwrap().to_string();
+
+    // Open the file and read its size.
+    let file = File::open(path).await.unwrap();
+    let size = file.metadata().await.unwrap().len();
+
+    // Create a SlotRequest for the file.
+    SlotRequest {
+        filename: name,
+        size: size,
+        content_type: None,
+    }
+}
