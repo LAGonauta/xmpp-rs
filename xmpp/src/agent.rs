@@ -60,23 +60,52 @@ impl<C: ServerConnector> Agent<C> {
         muc::room::leave_room(self, room_jid, nickname, lang, status).await
     }
 
+    /// Send a message to a given recipient.
+    ///
+    /// Returns the generated message ID.
+    ///
+    /// # Arguments
+    ///
+    /// * `recipient`: The JID of the recipient.
+    /// * `type_`: The type of message to send.
+    ///            For a message to a MUC room, this should be `MessageType::Groupchat`.
+    ///            For a private message to a MUC room member or regular contact,
+    ///            this should be `MessageType::Chat`.
+    /// * `lang`:  The language of the message. (See IETF RFC 5646)
+    /// * `text`:  The text of the message.
     pub async fn send_message(
         &mut self,
         recipient: Jid,
         type_: MessageType,
         lang: &str,
         text: &str,
-    ) {
+    ) -> Result<String, tokio_xmpp::Error> {
         message::send::send_message(self, recipient, type_, lang, text).await
     }
 
+    /// Send a private message to a given MUC room member.
+    ///
+    /// Returns the generated message ID.
+    ///
+    /// # Arguments
+    ///
+    /// * `room`:      The JID of the room.
+    /// * `recipient`: The nickname of the recipient within the room.
+    /// * `type_`: The type of message to send.
+    ///            For a message to a MUC room, this should be `MessageType::Groupchat`.
+    ///            For a private message to a MUC room member or regular contact,
+    ///            this should be `MessageType::Chat`.
+    /// * `lang`:  The language of the message. (See IETF RFC 5646)
+    /// * `text`:  The text of the message.
+    ///
+    /// Returns the generated message ID, or an error if the message could not be sent.
     pub async fn send_room_private_message(
         &mut self,
         room: BareJid,
         recipient: RoomNick,
         lang: &str,
         text: &str,
-    ) {
+    ) -> Result<String, tokio_xmpp::Error> {
         muc::private_message::send_room_private_message(self, room, recipient, lang, text).await
     }
 

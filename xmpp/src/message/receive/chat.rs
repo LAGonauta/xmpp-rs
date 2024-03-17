@@ -10,6 +10,7 @@ use tokio_xmpp::{
     Jid,
 };
 
+use crate::message::receive::group_chat::extract_muc_message_id;
 use crate::{delay::StanzaTimeInfo, Agent, Event};
 
 pub async fn handle_message_chat<C: ServerConnector>(
@@ -37,7 +38,7 @@ pub async fn handle_message_chat<C: ServerConnector>(
                         )
                     }
                     Jid::Full(full) => Event::RoomPrivateMessage(
-                        message.id.clone(),
+                        extract_muc_message_id(message),
                         full.to_bare(),
                         full.resource().to_string(),
                         body.clone(),

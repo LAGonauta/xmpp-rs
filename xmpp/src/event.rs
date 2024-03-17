@@ -8,6 +8,7 @@
 use tokio_xmpp::parsers::Jid;
 use tokio_xmpp::parsers::{bookmarks2, message::Body, roster::Item as RosterItem, BareJid};
 
+use crate::message::MucMessageId;
 use crate::{delay::StanzaTimeInfo, Error, Id, RoomNick};
 
 #[derive(Debug)]
@@ -30,15 +31,42 @@ pub enum Event {
     LeaveAllRooms,
     RoomJoined(BareJid),
     RoomLeft(BareJid),
-    RoomMessage(Id, BareJid, RoomNick, Body, StanzaTimeInfo),
+    /// A message received from a group chat room.
+    /// - The [`MucMessageId`] is the ID of the message; it contains the ID assigned by the room,
+    ///   and the ID assigned by the sending client.
+    /// - The [`BareJid`] is the room's address.
+    /// - The [`RoomNick`] is the nickname of the room member who sent the message.
+    /// - The [`Body`] is the message body.
+    /// - The [`StanzaTimeInfo`] about when message was received, and when the message was claimed sent.
+    ///
+    /// Note: if the sender_assigned_id matches the ID returned by Agent::send_message,
+    /// then the message is an echo of a message sent by the client.
+    RoomMessage(MucMessageId, BareJid, RoomNick, Body, StanzaTimeInfo),
     /// The subject of a room was received.
-    /// - The BareJid is the room's address.
-    /// - The RoomNick is the nickname of the room member who set the subject.
-    /// - The String is the new subject.
-    RoomSubject(BareJid, Option<RoomNick>, String, StanzaTimeInfo),
-    /// A private message received from a room, containing the message ID, the room's BareJid,
-    /// the sender's nickname, and the message body.
-    RoomPrivateMessage(Id, BareJid, RoomNick, Body, StanzaTimeInfo),
+    /// - The MucMessageId is the ID of the message that contained the subject;
+    ///   it contains the ID assigned by the room, and the ID assigned by the sending client.
+    /// - The [`BareJid`] is the room's address.
+    /// - The [`RoomNick`] is the nickname of the room member who set the subject.
+    /// - The [`String`] is the new subject.
+    /// - The [`StanzaTimeInfo`] about when message was received, and when the message was claimed sent.
+    RoomSubject(
+        MucMessageId,
+        BareJid,
+        Option<RoomNick>,
+        String,
+        StanzaTimeInfo,
+    ),
+    /// A private message received from a member of a room.
+    /// - The [`MucMessageId`] is the ID of the message; it contains the ID assigned by the room,
+    ///   and the ID assigned by the sending client.
+    /// - The [`BareJid`] is the room's address.
+    /// - The [`RoomNick`] is the nickname of the room member who sent the message.
+    /// - The [`Body`] is the message body.
+    /// - The [`StanzaTimeInfo`] about when message was received, and when the message was claimed sent.
+    ///
+    /// Note: if the sender_assigned_id matches the ID returned by Agent::send_room_private_message,
+    /// then the message is an echo of a message sent by the client.
+    RoomPrivateMessage(MucMessageId, BareJid, RoomNick, Body, StanzaTimeInfo),
     ServiceMessage(Id, BareJid, Body, StanzaTimeInfo),
     HttpUploadedFile(String),
 }
