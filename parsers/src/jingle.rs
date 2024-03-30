@@ -476,6 +476,11 @@ pub struct ReasonElement {
     /// other means, such as by interpreting the `xml:lang` on elements
     /// received by the peer.
     pub text: Option<String>,
+
+    /// A machine-readable extension of the reason.
+    // using a box here to save a significant amount of bytes in the common
+    // (absent) case.
+    pub other: Option<Box<Element>>,
 }
 
 impl fmt::Display for ReasonElement {
@@ -496,6 +501,7 @@ impl TryFrom<Element> for ReasonElement {
         check_no_attributes!(elem, "reason");
         let mut reason = None;
         let mut text = None;
+        let mut other = None;
         for child in elem.children() {
             if child.is("text", ns::JINGLE) {
                 check_no_children!(child, "text");
@@ -513,12 +519,18 @@ impl TryFrom<Element> for ReasonElement {
                 check_no_children!(child, "reason");
                 check_no_attributes!(child, "reason");
                 reason = Some(child.name().parse()?);
+            } else if other.is_none() {
+                other = Some(Box::new(child.clone()));
             } else {
                 return Err(Error::ParseError("Reason contains a foreign element."));
             }
         }
         let reason = reason.ok_or(Error::ParseError("Reason doesn’t contain a valid reason."))?;
-        Ok(ReasonElement { reason, text })
+        Ok(ReasonElement {
+            reason,
+            text,
+            other,
+        })
     }
 }
 
@@ -532,6 +544,7 @@ impl From<ReasonElement> for Element {
                     .into_iter()
                     .map(|text| Element::builder("text", ns::JINGLE).append(text)),
             )
+            .append_all(reason.other.into_iter().map(|other| *other))
             .build()
     }
 }
@@ -692,9 +705,9 @@ mod tests {
         assert_size!(ContentId, 12);
         assert_size!(Content, 216);
         assert_size!(Reason, 1);
-        assert_size!(ReasonElement, 16);
+        assert_size!(ReasonElement, 20);
         assert_size!(SessionId, 12);
-        assert_size!(Jingle, 104);
+        assert_size!(Jingle, 108);
     }
 
     #[cfg(target_pointer_width = "64")]
@@ -707,9 +720,9 @@ mod tests {
         assert_size!(ContentId, 24);
         assert_size!(Content, 432);
         assert_size!(Reason, 1);
-        assert_size!(ReasonElement, 32);
+        assert_size!(ReasonElement, 40);
         assert_size!(SessionId, 24);
-        assert_size!(Jingle, 208);
+        assert_size!(Jingle, 216);
     }
 
     #[test]
@@ -854,7 +867,7 @@ mod tests {
             Error::ParseError(string) => string,
             _ => panic!(),
         };
-        assert_eq!(message, "Reason contains a foreign element.");
+        assert_eq!(message, "Reason doesn’t contain a valid reason.");
 
         let elem: Element = "<jingle xmlns='urn:xmpp:jingle:1' action='session-initiate' sid='coucou'><reason><decline/></reason><reason/></jingle>".parse().unwrap();
         let error = Jingle::try_from(elem).unwrap_err();
