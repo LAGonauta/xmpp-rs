@@ -76,10 +76,16 @@ impl<C: ServerConnector> Client<C> {
         }
     }
 
-    /// Send stanza
-    pub async fn send_stanza(&mut self, stanza: Element) -> Result<(), Error> {
-        self.send(Packet::Stanza(add_stanza_id(stanza, ns::JABBER_CLIENT)))
-            .await
+    /// Send stanza. An id will be assigned if not already present.
+    pub async fn send_stanza(&mut self, stanza: Element) -> Result<String, Error> {
+        let stanza = add_stanza_id(stanza, ns::JABBER_CLIENT);
+
+        // Get the Id. (With add_stanza_id, it should always be present)
+        let id = stanza.attr("id").unwrap().to_string();
+
+        self.send(Packet::Stanza(stanza)).await?;
+
+        Ok(id)
     }
 
     /// Get the stream features (`<stream:features/>`) of the underlying stream

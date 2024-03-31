@@ -10,6 +10,7 @@ use tokio_xmpp::parsers::{
     ns,
 };
 
+use crate::message::retract::handle_retract;
 use crate::{delay::message_time_info, pubsub, Agent, Event};
 
 pub mod chat;
@@ -40,10 +41,12 @@ pub async fn handle_message<C: ServerConnector>(
         _ => {}
     }
 
-    for child in message.payloads {
+    for child in &message.payloads {
         if child.is("event", ns::PUBSUB_EVENT) {
-            let new_events = pubsub::handle_event(&from, child, agent).await;
+            let new_events = pubsub::handle_event(&from, child.clone(), agent).await;
             events.extend(new_events);
+        } else if child.is("retract", ns::RETRACTIONS) {
+            events.push(handle_retract(&message, &from, child.clone()));
         }
     }
 

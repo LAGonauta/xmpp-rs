@@ -11,7 +11,8 @@ pub use tokio_xmpp::parsers;
 use tokio_xmpp::parsers::{disco::DiscoInfoResult, message::MessageType};
 pub use tokio_xmpp::{AsyncClient as TokioXmppClient, BareJid, Element, FullJid, Jid};
 
-use crate::{event_loop, message, muc, upload, Error, Event, RoomNick};
+use crate::message::MucMessageId;
+use crate::{event_loop, message, muc, upload, Error, Event, Id, RoomNick};
 
 pub struct Agent<C: ServerConnector> {
     pub(crate) client: TokioXmppClient<C>,
@@ -60,24 +61,88 @@ impl<C: ServerConnector> Agent<C> {
         muc::room::leave_room(self, room_jid, nickname, lang, status).await
     }
 
+    /// Send a message to a given recipient.
+    ///
+    /// Returns the generated message ID.
+    ///
+    /// # Arguments
+    ///
+    /// * `recipient`: The JID of the recipient.
+    /// * `type_`: The type of message to send.
+    ///            For a message to a MUC room, this should be `MessageType::Groupchat`.
+    ///            For a private message to a MUC room member or regular contact,
+    ///            this should be `MessageType::Chat`.
+    /// * `lang`:  The language of the message. (See IETF RFC 5646)
+    /// * `text`:  The text of the message.
     pub async fn send_message(
         &mut self,
         recipient: Jid,
         type_: MessageType,
         lang: &str,
         text: &str,
-    ) {
+    ) -> Result<String, tokio_xmpp::Error> {
         message::send::send_message(self, recipient, type_, lang, text).await
     }
 
+    /// Send a private message to a given MUC room member.
+    ///
+    /// Returns the generated message ID.
+    ///
+    /// # Arguments
+    ///
+    /// * `room`:      The JID of the room.
+    /// * `recipient`: The nickname of the recipient within the room.
+    /// * `type_`: The type of message to send.
+    ///            For a message to a MUC room, this should be `MessageType::Groupchat`.
+    ///            For a private message to a MUC room member or regular contact,
+    ///            this should be `MessageType::Chat`.
+    /// * `lang`:  The language of the message. (See IETF RFC 5646)
+    /// * `text`:  The text of the message.
+    ///
+    /// Returns the generated message ID, or an error if the message could not be sent.
     pub async fn send_room_private_message(
         &mut self,
         room: BareJid,
         recipient: RoomNick,
         lang: &str,
         text: &str,
-    ) {
+    ) -> Result<String, tokio_xmpp::Error> {
         muc::private_message::send_room_private_message(self, room, recipient, lang, text).await
+    }
+
+    /// Request a message retraction according to XEP-0424
+    ///
+    /// # Arguments
+    /// * `recipient`: The JID of the recipient of the message to retract.
+    /// * `to_retract_id`: The ID of the message to retract.
+    ///
+    /// # Panics
+    /// This method panics if the stanza could not be sent.
+    ///
+    /// The future completes once the retraction request has been sent.
+    pub async fn request_retraction(&mut self, recipient: Jid, to_retract_id: Id) {
+        message::retract::request_retraction(self, recipient, to_retract_id).await
+    }
+
+    /// Request a message retraction according to XEP-0424.
+    ///
+    /// Note: this is for the user's own messages, not for moderating messages in a MUC room.
+    ///
+    /// # Arguments
+    /// * `agent`: The agent to use to send the retraction request.
+    /// * `recipient`: The JID of the recipient of the message to retract.
+    /// * `to_retract_id`: The ID of the message to retract.
+    ///
+    /// # Panics
+    /// This method panics if the stanza could not be sent.
+    ///
+    /// The future completes once the retraction request has been sent.
+    pub async fn request_retraction_in_groupchat(
+        &mut self,
+        recipient: Jid,
+        to_retract_id: &MucMessageId,
+    ) {
+        message::retract::request_retraction_in_groupchat(self, recipient, to_retract_id).await
     }
 
     /// Wait for new events.

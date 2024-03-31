@@ -7,6 +7,9 @@
 use tokio_xmpp::connect::ServerConnector;
 use tokio_xmpp::{parsers::message::Message, Jid};
 
+use crate::message::MucMessageId;
+use crate::parsers::ns::SID;
+use crate::parsers::stanza_id::StanzaId;
 use crate::{delay::StanzaTimeInfo, Agent, Event};
 
 pub async fn handle_message_group_chat<C: ServerConnector>(
@@ -18,8 +21,11 @@ pub async fn handle_message_group_chat<C: ServerConnector>(
 ) {
     let langs: Vec<&str> = agent.lang.iter().map(String::as_str).collect();
 
+    let id = extract_muc_message_id(message);
+
     if let Some((_lang, subject)) = message.get_best_subject(langs.clone()) {
         events.push(Event::RoomSubject(
+            id.clone(),
             from.to_bare(),
             from.resource().map(|x| x.to_string()),
             subject.0.clone(),
@@ -30,7 +36,7 @@ pub async fn handle_message_group_chat<C: ServerConnector>(
     if let Some((_lang, body)) = message.get_best_body(langs) {
         let event = match from.clone() {
             Jid::Full(full) => Event::RoomMessage(
-                message.id.clone(),
+                id,
                 from.to_bare(),
                 full.resource().to_string(),
                 body.clone(),
@@ -42,4 +48,24 @@ pub async fn handle_message_group_chat<C: ServerConnector>(
         };
         events.push(event)
     }
+}
+
+/// Extract the sender-assigned and room-assigned IDs from a message.
+pub fn extract_muc_message_id(message: &Message) -> MucMessageId {
+    // Find a stanza-id element, if any.
+    let stanza_id = message
+        .payloads
+        .iter()
+        .find(|payload| payload.is("stanza-id", SID))
+        .map(|elem| {
+            StanzaId::try_from(elem.clone())
+                .expect("Failed to parse stanza-id")
+                .id
+        });
+
+    let id = MucMessageId {
+        sender_assigned_id: message.id.clone(),
+        room_assigned_id: stanza_id,
+    };
+    id
 }
