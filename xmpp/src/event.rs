@@ -8,6 +8,8 @@
 use tokio_xmpp::parsers::Jid;
 use tokio_xmpp::parsers::{bookmarks2, message::Body, roster::Item as RosterItem, BareJid};
 
+#[cfg(feature = "avatars")]
+use crate::store::BlobEntry;
 use crate::{delay::StanzaTimeInfo, Error, Id, RoomNick};
 
 #[derive(Debug)]
@@ -18,7 +20,7 @@ pub enum Event {
     ContactRemoved(RosterItem),
     ContactChanged(RosterItem),
     #[cfg(feature = "avatars")]
-    AvatarRetrieved(Jid, String),
+    AvatarRetrieved(Jid, BlobEntry),
     /// A chat message was received. It may have been delayed on the network.
     /// - The [`Id`] is a unique identifier for this message.
     /// - The [`BareJid`] is the sender's JID.

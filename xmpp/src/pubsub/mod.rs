@@ -87,7 +87,8 @@ pub(crate) async fn handle_event<C: ServerConnector>(
     events
 }
 
-pub(crate) fn handle_iq_result(
+pub(crate) async fn handle_iq_result<C: ServerConnector>(
+    #[cfg_attr(not(feature = "avatars"), allow(unused_variables))] agent: &mut Agent<C>,
     #[cfg_attr(not(feature = "avatars"), allow(unused_variables))] from: &Jid,
     elem: Element,
 ) -> impl IntoIterator<Item = Event> {
@@ -98,7 +99,7 @@ pub(crate) fn handle_iq_result(
         match items.node.0.clone() {
             #[cfg(feature = "avatars")]
             ref node if node == ns::AVATAR_DATA => {
-                let new_events = avatar::handle_data_pubsub_iq(&from, &items);
+                let new_events = avatar::handle_data_pubsub_iq(agent, &from, &items).await;
                 events.extend(new_events);
             }
             ref node if node == ns::BOOKMARKS2 => {

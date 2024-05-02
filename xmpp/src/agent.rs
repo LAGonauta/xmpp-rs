@@ -11,6 +11,8 @@ pub use tokio_xmpp::parsers;
 use tokio_xmpp::parsers::{disco::DiscoInfoResult, message::MessageType};
 pub use tokio_xmpp::{AsyncClient as TokioXmppClient, BareJid, Element, FullJid, Jid};
 
+#[cfg(feature = "store")]
+use crate::store::BlobStoreInterface;
 use crate::{event_loop, message, muc, upload, Error, Event, RoomNick};
 
 pub struct Agent<C: ServerConnector> {
@@ -21,6 +23,8 @@ pub struct Agent<C: ServerConnector> {
     pub(crate) node: String,
     pub(crate) uploads: Vec<(String, Jid, PathBuf)>,
     pub(crate) awaiting_disco_bookmarks_type: bool,
+    #[cfg(feature = "store")]
+    pub(crate) store: Box<dyn BlobStoreInterface>,
 }
 
 impl<C: ServerConnector> Agent<C> {
