@@ -72,7 +72,7 @@ impl Agent {
             data: req.data,
             response: tx,
         };
-        let _ = Ok::<(), Error>(self.cmdq.send(req).unwrap());
+        let _ = Ok::<(), io::Result<IqResponse>>(self.cmdq.send(req).unwrap());
         Ok(rx.await.unwrap()?)
     }
 
