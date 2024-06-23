@@ -9,6 +9,7 @@ use tokio_xmpp::parsers::iq::{Iq, IqType};
 
 use crate::{Agent, Event};
 
+pub mod bookmark;
 pub mod get;
 pub mod result;
 pub mod set;

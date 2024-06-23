@@ -4,6 +4,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+use crate::iq::bookmark::create_muc_bookmark_iq;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use tokio_xmpp::connect::ServerConnector;
@@ -99,5 +100,26 @@ impl<C: ServerConnector> Agent<C> {
     /// If the client is not connected, this will be None.
     pub fn bound_jid(&self) -> Option<&Jid> {
         self.client.bound_jid()
+    }
+
+    /// Create a MUC bookmark.
+    ///
+    /// # Arguments
+    /// * room: The Jid of the room itself.
+    /// * auto_join: Whether to auto-join on client startup
+    /// * user_nick: The name of the user within the room.
+    /// * room_name: A user-friendly name for the room.
+    /// * password: The password of the room, if applicable.
+    pub async fn create_room_bookmark(
+        &mut self,
+        room: &BareJid,
+        auto_join: bool,
+        user_nick: Option<String>,
+        room_name: Option<String>,
+        password: Option<String>,
+    ) {
+        let iq = create_muc_bookmark_iq(room, auto_join, user_nick, room_name, password);
+
+        _ = self.client.send_stanza(iq.into()).await;
     }
 }

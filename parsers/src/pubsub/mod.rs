@@ -10,9 +10,19 @@ pub mod event;
 /// The `http://jabber.org/protocol/pubsub#owner` protocol.
 pub mod owner;
 
+/// A module containing an enum for when to send the last published item.
+pub mod send_last_published;
+
+/// A module concerning access models for pubsub nodes.
+pub mod access_model;
+
 /// The `http://jabber.org/protocol/pubsub` protocol.
 #[allow(clippy::module_inception)]
 pub mod pubsub;
+
+/// An error type where an invalid string was given as an enum constant.
+#[derive(Debug, Clone, Copy)]
+pub struct InvalidOption;
 
 pub use self::event::PubSubEvent;
 pub use self::owner::PubSubOwner;
