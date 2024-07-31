@@ -79,6 +79,7 @@ macro_rules! fail_native_with_any {
             #[cfg(all(
                 not(xmpprs_doc_build),
                 not(doc),
+                not(feature="docs"),
                 feature = "native-tls",
                 feature = $feature,
             ))]

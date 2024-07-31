@@ -81,6 +81,9 @@ rustls-any-backend = ["dep:tokio-rustls"]
 rustls-native-certs = ["dep:rustls-native-certs"]
 webpki-roots = ["dep:webpki-roots"]
 
+# The docs feature is only enabled with cargo doc --all-features
+docs = []
+
 insecure-tcp = []
 syntax-highlighting = ["syntect"]
 # Enable serde support in jid crate
@@ -91,3 +94,7 @@ component = ["xmpp-parsers/component", "insecure-tcp"]
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(xmpprs_doc_build)'] }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
