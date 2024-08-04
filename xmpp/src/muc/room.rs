@@ -13,27 +13,58 @@ use tokio_xmpp::{
     },
 };
 
-use crate::{Agent, RoomNick};
+use crate::agent::TokioXmppClient;
+use crate::RoomNick;
 
 pub async fn join_room<C: ServerConnector>(
-    agent: &mut Agent<C>,
+    client: &mut TokioXmppClient<C>,
     room: BareJid,
-    nick: Option<String>,
+    nick: &String,
     password: Option<String>,
     lang: &str,
     status: &str,
 ) {
+    let presence = create_muc_join_presence_stanza(room, password, lang, status, nick);
+    let _ = client.send_stanza(presence.into()).await;
+}
+
+/// Create a Presence stanza for joining a MUC room with a specific nickname.
+///
+/// # Arguments
+/// - `room`: The JID of the room to join.
+/// - `password`: The password to use to join the room, if any.
+/// - `lang`: The language of the status message.
+/// - `status`: The status message to send.
+/// - `nick`: The nickname to use in the room.
+pub fn create_muc_join_presence_stanza(
+    room: BareJid,
+    password: Option<String>,
+    lang: &str,
+    status: &str,
+    nick: &String,
+) -> Presence {
+    // Combine the room JID with the nickname to create the JID of the room occupant.
+    let room_jid = room.with_resource_str(&nick).unwrap();
+
+    // Create a presence stanza.
+    let mut presence = Presence::new(PresenceType::None).with_to(room_jid);
+
+    // MUC presence stanza's must have a Muc payload.
     let mut muc = Muc::new();
+
+    // If a password is provided, include it in the Muc payload.
     if let Some(password) = password {
         muc = muc.with_password(password);
     }
 
-    let nick = nick.unwrap_or_else(|| agent.default_nick.read().unwrap().clone());
-    let room_jid = room.with_resource_str(&nick).unwrap();
-    let mut presence = Presence::new(PresenceType::None).with_to(room_jid);
+    // Add the Muc payload to the presence stanza.
     presence.add_payload(muc);
+
+    // Set the user-readable status message.
     presence.set_status(String::from(lang), String::from(status));
-    let _ = agent.client.send_stanza(presence.into()).await;
+
+    // Return the presence stanza.
+    presence
 }
 
 /// Send a "leave room" request to the server (specifically, an "unavailable" presence stanza).
@@ -51,17 +82,40 @@ pub async fn join_room<C: ServerConnector>(
 ///
 /// # Arguments
 ///
+/// * `client`: The XMPP client to use to send the status message.
 /// * `room_jid`: The JID of the room to leave.
 /// * `nickname`: The nickname to use in the room.
 /// * `lang`: The language of the status message.
 /// * `status`: The status message to send.
 pub async fn leave_room<C: ServerConnector>(
-    agent: &mut Agent<C>,
+    client: &mut TokioXmppClient<C>,
     room_jid: BareJid,
     nickname: RoomNick,
     lang: impl Into<String>,
     status: impl Into<String>,
 ) {
+    let presence = create_muc_leave_room_status(room_jid, nickname, lang, status);
+
+    // Send the presence stanza.
+    if let Err(e) = client.send_stanza(presence.into()).await {
+        // Report any errors to the log.
+        error!("Failed to send leave room presence: {}", e);
+    }
+}
+
+/// Create a Presence stanza for leaving a MUC room that we're in with a specific nickname.
+///
+/// # Arguments
+/// - `room_jid`: The JID of the room to leave.
+/// - `nickname`: The nickname we are present in the room with.
+/// - `lang`: The language of the status message.
+/// - `status`: The status message to send.
+pub fn create_muc_leave_room_status(
+    room_jid: BareJid,
+    nickname: RoomNick,
+    lang: impl Into<String> + Sized,
+    status: impl Into<String> + Sized,
+) -> Presence {
     // XEP-0045 specifies that, to leave a room, the client must send a presence stanza
     // with type="unavailable".
     let mut presence = Presence::new(PresenceType::Unavailable).with_to(
@@ -74,10 +128,5 @@ pub async fn leave_room<C: ServerConnector>(
     // TODO: Should this be optional? The XEP says "MAY", but the method signature requires the arguments.
     // XEP-0045: "The occupant MAY include normal <status/> information in the unavailable presence stanzas"
     presence.set_status(lang, status);
-
-    // Send the presence stanza.
-    if let Err(e) = agent.client.send_stanza(presence.into()).await {
-        // Report any errors to the log.
-        error!("Failed to send leave room presence: {}", e);
-    }
+    presence
 }

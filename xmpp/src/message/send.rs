@@ -10,10 +10,17 @@ use tokio_xmpp::{
     parsers::message::{Body, Message, MessageType},
 };
 
-use crate::Agent;
+use crate::agent::TokioXmppClient;
 
+/// Send a text message to a recipient.
+///
+/// # Arguments
+/// - `client`: The XMPP client to use to send the message.
+/// - `recipient`: The JID of the recipient.
+/// - `type_`: The type of the message.
+/// - `lang`: The language of the message.
 pub async fn send_message<C: ServerConnector>(
-    agent: &mut Agent<C>,
+    client: &mut TokioXmppClient<C>,
     recipient: Jid,
     type_: MessageType,
     lang: &str,
@@ -24,5 +31,5 @@ pub async fn send_message<C: ServerConnector>(
     message
         .bodies
         .insert(String::from(lang), Body(String::from(text)));
-    let _ = agent.client.send_stanza(message.into()).await;
+    let _ = client.send_stanza(message.into()).await;
 }

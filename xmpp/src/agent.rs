@@ -40,7 +40,9 @@ impl<C: ServerConnector> Agent<C> {
         lang: &str,
         status: &str,
     ) {
-        muc::room::join_room(self, room, nick, password, lang, status).await
+        // Use the provided nickname, or the default if none.
+        let nick = nick.unwrap_or_else(|| self.default_nick.read().unwrap().to_string());
+        muc::room::join_room(&mut self.client, room, &nick, password, lang, status).await
     }
 
     /// Request to leave a chatroom.
@@ -61,7 +63,7 @@ impl<C: ServerConnector> Agent<C> {
         lang: impl Into<String>,
         status: impl Into<String>,
     ) {
-        muc::room::leave_room(self, room_jid, nickname, lang, status).await
+        muc::room::leave_room(&mut self.client, room_jid, nickname, lang, status).await
     }
 
     pub async fn send_message(
@@ -71,7 +73,7 @@ impl<C: ServerConnector> Agent<C> {
         lang: &str,
         text: &str,
     ) {
-        message::send::send_message(self, recipient, type_, lang, text).await
+        message::send::send_message(&mut self.client, recipient, type_, lang, text).await
     }
 
     pub async fn send_room_private_message(
@@ -94,7 +96,7 @@ impl<C: ServerConnector> Agent<C> {
         event_loop::wait_for_events(self).await
     }
 
-    pub async fn upload_file_with(&mut self, service: &str, path: &Path) {
+    pub async fn upload_file_with(&mut self, service: Jid, path: &Path) {
         upload::send::upload_file_with(self, service, path).await
     }
 
