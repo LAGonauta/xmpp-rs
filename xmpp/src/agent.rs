@@ -8,7 +8,10 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{
+    mpsc::{self, UnboundedReceiver, UnboundedSender},
+    oneshot, Mutex,
+};
 use tokio_xmpp::connect::ServerConnector;
 pub use tokio_xmpp::parsers;
 use tokio_xmpp::parsers::{disco::DiscoInfoResult, message::MessageType};
@@ -31,8 +34,8 @@ pub struct Agent {
     pub(crate) node: String,
     pub(crate) uploads: Vec<(String, Jid, PathBuf)>,
     pub(crate) awaiting_disco_bookmarks_type: bool,
-    cmdq: mpsc::UnboundedSender<Request>,
-    miscq: mpsc::UnboundedSender<NonTransactional>,
+    cmdq: UnboundedSender<Request>,
+    miscq: Arc<Mutex<UnboundedReceiver<NonTransactional>>>,
 }
 
 impl Agent {
@@ -45,11 +48,11 @@ impl Agent {
     ) -> Result<Agent, Error> {
         let (cmdtx, cmdrx) = mpsc::unbounded_channel();
         let (misctx, miscrx) = mpsc::unbounded_channel();
-        let _ = tokio::spawn(xml_stream_worker(client, cmdrx, miscrx));
+        let _ = tokio::spawn(xml_stream_worker(client, cmdrx, misctx));
 
         Ok(Agent {
             cmdq: cmdtx,
-            miscq: misctx,
+            miscq: Arc::new(Mutex::new(miscrx)),
             // client,
             boundjid: Jid::new("foo@bar/meh").unwrap(),
             default_nick: Arc::new(RwLock::new(default_nick)),
@@ -59,6 +62,10 @@ impl Agent {
             uploads: Vec::new(),
             awaiting_disco_bookmarks_type: false,
         })
+    }
+
+    pub async fn misc_receiver(&self) -> Arc<Mutex<UnboundedReceiver<NonTransactional>>> {
+        Arc::clone(&self.miscq)
     }
 
     pub async fn send_stanza(&mut self, _stanza: Element) -> Result<(), Error> {

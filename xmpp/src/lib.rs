@@ -25,7 +25,7 @@ pub mod message;
 pub mod muc;
 pub mod presence;
 pub mod pubsub;
-mod stream;
+pub mod stream;
 pub mod upload;
 
 // Module re-exports

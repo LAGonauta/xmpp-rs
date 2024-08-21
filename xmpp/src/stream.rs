@@ -8,7 +8,10 @@ use std::collections::HashMap;
 use std::io;
 
 use futures::stream::StreamExt;
-use tokio::{sync::mpsc::UnboundedReceiver, sync::oneshot};
+use tokio::{
+    sync::mpsc::{UnboundedReceiver, UnboundedSender},
+    sync::oneshot,
+};
 use tokio_xmpp::parsers::{
     iq::IqType, message::Message, minidom::Element, presence::Presence, stanza_error::StanzaError,
 };
@@ -87,8 +90,8 @@ pub enum NonTransactional {
 
 pub(crate) async fn xml_stream_worker<C: ServerConnector>(
     mut client: TokioXmppClient<C>,
-    mut local_rx: UnboundedReceiver<Request>,
-    mut _misc_rx: UnboundedReceiver<NonTransactional>,
+    mut _local_rx: UnboundedReceiver<Request>,
+    mut _misc_tx: UnboundedSender<NonTransactional>,
 ) {
     println!("BAR0");
     let _pending_iqs: HashMap<(String, Option<String>), oneshot::Sender<io::Result<()>>> =
@@ -99,7 +102,7 @@ pub(crate) async fn xml_stream_worker<C: ServerConnector>(
     loop {
         println!("BAR1");
         tokio::select! {
-            req = local_rx.recv() => match req {
+            req = _local_rx.recv() => match req {
                 Some(_) => (),
                 None => {
                     // Lost client.
