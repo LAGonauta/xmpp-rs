@@ -75,7 +75,9 @@ impl<C: ServerConnector> Client<C> {
     /// Make sure to disable reconnect.
     pub async fn send_end(&mut self) -> Result<(), Error> {
         match self.state {
-            ClientState::Connected { ref mut stream, .. } => Ok(stream.close().await?),
+            ClientState::Connected { ref mut stream, .. } => {
+                Ok(<_ as SinkExt<&_>>::close(stream).await?)
+            }
             ClientState::Connecting { .. } => {
                 self.state = ClientState::Disconnected;
                 Ok(())
