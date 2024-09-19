@@ -507,5 +507,12 @@ impl<'a, Io: AsyncWrite, T: FromXml + AsXml> Future for Shutdown<'a, Io, T> {
     }
 }
 
+impl<Io: AsyncWrite + Unpin, T: FromXml + AsXml> XmlStream<Io, T> {
+    /// Close the sink
+    pub fn close<'a>(&'a mut self) -> futures::sink::Close<'a, Self, &T> {
+        // Either SinkExt<_> or SinkExt<&_> work. Both have the same effect.
+        <_ as futures::SinkExt<_>>::close(self)
+    }
+}
 /// Convenience alias for an XML stream using [`XmppStreamElement`].
 pub type XmppStream<Io> = XmlStream<Io, XmppStreamElement>;
