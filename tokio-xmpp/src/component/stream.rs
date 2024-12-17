@@ -47,20 +47,14 @@ impl<C: ServerConnector> Sink<Stanza> for Component<C> {
     }
 
     fn poll_ready(mut self: Pin<&mut Self>, cx: &mut Context) -> Poll<Result<(), Self::Error>> {
-        Pin::new(&mut self.stream)
-            .poll_ready(cx)
-            .map_err(|e| e.into())
+        <_ as futures::Sink<&_>>::poll_ready(Pin::new(&mut self.stream), cx).map_err(|e| e.into())
     }
 
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context) -> Poll<Result<(), Self::Error>> {
-        Pin::new(&mut self.stream)
-            .poll_flush(cx)
-            .map_err(|e| e.into())
+        <_ as futures::Sink<&_>>::poll_flush(Pin::new(&mut self.stream), cx).map_err(|e| e.into())
     }
 
     fn poll_close(mut self: Pin<&mut Self>, cx: &mut Context) -> Poll<Result<(), Self::Error>> {
-        Pin::new(&mut self.stream)
-            .poll_close(cx)
-            .map_err(|e| e.into())
+        <_ as futures::Sink<&_>>::poll_close(Pin::new(&mut self.stream), cx).map_err(|e| e.into())
     }
 }
