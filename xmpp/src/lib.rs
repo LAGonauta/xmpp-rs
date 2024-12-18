@@ -32,6 +32,7 @@ pub mod message;
 pub mod muc;
 pub mod presence;
 pub mod pubsub;
+pub mod room_manager;
 pub mod upload;
 
 pub use agent::Agent;
