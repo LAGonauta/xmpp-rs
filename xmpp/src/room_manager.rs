@@ -51,13 +51,16 @@ impl RoomManager {
                 _ => entry.status = RoomStatus::Joining,
             }
         } else {
-            self.rooms.insert(room.to_owned(), Room {
-                status: RoomStatus::Joining,
-                jid: room.to_owned(),
-                nick: requested_nick.to_owned(),
-                info: None,
-                members: BTreeMap::new(),
-            });
+            self.rooms.insert(
+                room.to_owned(),
+                Room {
+                    status: RoomStatus::Joining,
+                    jid: room.to_owned(),
+                    nick: requested_nick.to_owned(),
+                    info: None,
+                    members: BTreeMap::new(),
+                },
+            );
         }
     }
 
