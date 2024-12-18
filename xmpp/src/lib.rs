@@ -59,6 +59,10 @@ impl RoomNick {
     pub fn from_resource_ref(nick: &ResourceRef) -> Self {
         Self(nick.to_owned())
     }
+
+    pub fn as_str(&self) -> &str {
+        self.0.as_str()
+    }
 }
 
 impl AsRef<ResourceRef> for RoomNick {
