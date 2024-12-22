@@ -5,15 +5,11 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use alloc::sync::Arc;
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use tokio::sync::RwLock;
 
 use crate::{
-    event_loop,
-    jid::{BareJid, Jid},
-    message, muc,
-    parsers::disco::DiscoInfoResult,
+    event_loop, jid::Jid, message, muc, parsers::disco::DiscoInfoResult, room_manager::RoomManager,
     upload, Error, Event, RoomNick,
 };
 use tokio_xmpp::Client as TokioXmppClient;
@@ -26,10 +22,7 @@ pub struct Agent {
     pub(crate) node: String,
     pub(crate) uploads: Vec<(String, Jid, PathBuf)>,
     pub(crate) awaiting_disco_bookmarks_type: bool,
-    // Mapping of room->nick
-    pub(crate) rooms_joined: HashMap<BareJid, RoomNick>,
-    pub(crate) rooms_joining: HashMap<BareJid, RoomNick>,
-    pub(crate) rooms_leaving: HashMap<BareJid, RoomNick>,
+    pub(crate) rooms: RoomManager,
 }
 
 impl Agent {

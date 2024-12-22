@@ -8,7 +8,6 @@
 use crate::tokio_xmpp::connect::{DnsConfig, StartTlsServerConnector};
 use alloc::sync::Arc;
 use core::str::FromStr;
-use std::collections::HashMap;
 use tokio::sync::RwLock;
 
 use crate::{
@@ -17,6 +16,7 @@ use crate::{
         disco::{DiscoInfoResult, Feature, Identity},
         ns,
     },
+    room_manager::RoomManager,
     tokio_xmpp::{connect::ServerConnector, xmlstream::Timeouts, Client as TokioXmppClient},
     Agent, ClientFeature, RoomNick,
 };
@@ -180,9 +180,7 @@ impl<C: ServerConnector> ClientBuilder<'_, C> {
             node,
             uploads: Vec::new(),
             awaiting_disco_bookmarks_type: false,
-            rooms_joined: HashMap::new(),
-            rooms_joining: HashMap::new(),
-            rooms_leaving: HashMap::new(),
+            rooms: RoomManager::default(),
         }
     }
 }

@@ -32,6 +32,7 @@ pub mod message;
 pub mod muc;
 pub mod presence;
 pub mod pubsub;
+pub mod room_manager;
 pub mod upload;
 
 pub use agent::Agent;
@@ -58,6 +59,10 @@ impl RoomNick {
 
     pub fn from_resource_ref(nick: &ResourceRef) -> Self {
         Self(nick.to_owned())
+    }
+
+    pub fn as_str(&self) -> &str {
+        self.0.as_str()
     }
 }
 

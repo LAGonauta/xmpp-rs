@@ -50,16 +50,14 @@ pub(crate) async fn handle_event(
                     match bookmarks2::Conference::try_from(payload) {
                         Ok(conference) => {
                             if conference.autojoin {
-                                if !agent.rooms_joined.contains_key(&jid) {
-                                    agent
-                                        .join_room(JoinRoomSettings {
-                                            room: jid,
-                                            nick: conference.nick.map(RoomNick::new),
-                                            password: conference.password,
-                                            status: None,
-                                        })
-                                        .await;
-                                }
+                                agent
+                                    .join_room(JoinRoomSettings {
+                                        room: jid,
+                                        nick: conference.nick.map(RoomNick::new),
+                                        password: conference.password,
+                                        status: None,
+                                    })
+                                    .await;
                             } else {
                                 // So maybe another client of ours left the room... let's leave it too
                                 agent.leave_room(LeaveRoomSettings::new(jid)).await;
@@ -133,16 +131,14 @@ pub(crate) async fn handle_iq_result(
                             new_room_list.push(jid.clone());
 
                             if conference.autojoin {
-                                if !agent.rooms_joined.contains_key(&jid) {
-                                    agent
-                                        .join_room(JoinRoomSettings {
-                                            room: jid,
-                                            nick: conference.nick.map(RoomNick::new),
-                                            password: conference.password,
-                                            status: None,
-                                        })
-                                        .await;
-                                }
+                                agent
+                                    .join_room(JoinRoomSettings {
+                                        room: jid,
+                                        nick: conference.nick.map(RoomNick::new),
+                                        password: conference.password,
+                                        status: None,
+                                    })
+                                    .await;
                             } else {
                                 // Leave the room that is no longer autojoin
                                 agent.leave_room(LeaveRoomSettings::new(jid)).await;
@@ -156,9 +152,9 @@ pub(crate) async fn handle_iq_result(
 
                 // Now we leave the rooms that are no longer in the bookmarks
                 let mut rooms_to_leave: Vec<BareJid> = Vec::new();
-                for (room, _nick) in &agent.rooms_joined {
-                    if !new_room_list.contains(&room) {
-                        rooms_to_leave.push(room.clone());
+                for room in agent.rooms.rooms_joined() {
+                    if !new_room_list.contains(&room.jid) {
+                        rooms_to_leave.push(room.jid.clone());
                     }
                 }
 

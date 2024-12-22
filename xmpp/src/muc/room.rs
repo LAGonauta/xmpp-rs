@@ -58,18 +58,6 @@ pub async fn join_room<'a>(agent: &mut Agent, settings: JoinRoomSettings<'a>) {
         status,
     } = settings;
 
-    if agent.rooms_joining.contains_key(&room) {
-        // We are already joining
-        warn!("Requesting to join again room {room} which is already joining...");
-        return;
-    }
-
-    if !agent.rooms_joined.contains_key(&room) {
-        // We are already joined, cannot join
-        warn!("Requesting to join room {room} which is already joined...");
-        return;
-    }
-
     let mut muc = Muc::new();
     if let Some(password) = password {
         muc = muc.with_password(password);
@@ -90,7 +78,7 @@ pub async fn join_room<'a>(agent: &mut Agent, settings: JoinRoomSettings<'a>) {
 
     let _ = agent.client.send_stanza(presence.into()).await;
 
-    agent.rooms_joining.insert(room, nick);
+    agent.rooms.set_room_joining(&room, &nick);
 }
 
 #[derive(Clone, Debug)]
@@ -121,20 +109,11 @@ impl<'a> LeaveRoomSettings<'a> {
 pub async fn leave_room<'a>(agent: &mut Agent, settings: LeaveRoomSettings<'a>) {
     let LeaveRoomSettings { room, status } = settings;
 
-    if agent.rooms_leaving.contains_key(&room) {
-        // We are already leaving
-        warn!("Requesting to leave again room {room} which is already leaving...");
-        return;
-    }
-
-    if !agent.rooms_joined.contains_key(&room) {
-        // We are not joined, cannot leave
-        warn!("Requesting to leave room {room} which is not joined...");
-        return;
-    }
-
     // Get currently-used nickname
-    let nickname = agent.rooms_joined.get(&room).unwrap();
+    let nickname = agent.rooms.get_nick_unchecked(&room);
+
+    // Mark room as leaving
+    agent.rooms.set_room_leaving(&room);
 
     // XEP-0045 specifies that, to leave a room, the client must send a presence stanza
     // with type="unavailable".
@@ -153,8 +132,6 @@ pub async fn leave_room<'a>(agent: &mut Agent, settings: LeaveRoomSettings<'a>) 
         // Report any errors to the log.
         error!("Failed to send leave room presence: {}", e);
     }
-
-    agent.rooms_leaving.insert(room, nickname.clone());
 }
 
 #[derive(Clone, Debug)]

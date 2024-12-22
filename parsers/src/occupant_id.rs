@@ -14,7 +14,7 @@ use crate::presence::PresencePayload;
 ///
 /// It allows clients to identify a MUC participant across reconnects and
 /// renames. It thus prevents impersonification of anonymous users.
-#[derive(FromXml, AsXml, PartialEq, Debug, Clone)]
+#[derive(FromXml, AsXml, PartialEq, Eq, Hash, Debug, Clone, PartialOrd, Ord)]
 #[xml(namespace = ns::OID, name = "occupant-id")]
 pub struct OccupantId {
     /// The id associated to the sending user by the MUC service.
