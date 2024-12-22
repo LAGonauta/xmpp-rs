@@ -275,6 +275,9 @@ pub mod sasl2;
 /// XEP-0390: Entity Capabilities 2.0
 pub mod ecaps2;
 
+// XEP-0392: Consistent Color Generation
+pub mod consistent_color;
+
 /// XEP-0402: PEP Native Bookmarks
 pub mod bookmarks2;
 
