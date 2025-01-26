@@ -384,8 +384,8 @@ pub enum Reason {
     #[xml(name = "alternative-session")]
     AlternativeSession {
         /// Session ID of the alternative session.
-        #[xml(extract(namespace = ns::JINGLE, name = "sid", default, fields(text(type_ = String))))]
-        sid: Option<String>,
+        #[xml(extract(namespace = ns::JINGLE, name = "sid", default, fields(text(type_ = SessionId))))]
+        sid: Option<SessionId>,
     },
 
     /// The party is busy and cannot accept a session.
