@@ -299,6 +299,9 @@ pub mod fast;
 /// XEP-0490: Message Displayed Synchronization
 pub mod message_displayed;
 
+/// Not-Yet-ProtoXEP: Group Chat 3
+pub mod gc3;
+
 #[cfg(test)]
 mod tests {
     #[test]
