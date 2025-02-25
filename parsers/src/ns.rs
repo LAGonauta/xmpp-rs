@@ -306,3 +306,6 @@ pub const DEFAULT_NS: &str = JABBER_CLIENT;
 /// "jabber:component:accept" when the component feature is enabled.
 #[cfg(feature = "component")]
 pub const DEFAULT_NS: &str = COMPONENT_ACCEPT;
+
+/// Not-Yet-Proto-XEP: Group Chat 3
+pub const GC3: &'static str = "urn:xmpp:gc3:0";
