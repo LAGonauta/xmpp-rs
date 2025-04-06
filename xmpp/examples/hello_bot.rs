@@ -12,6 +12,9 @@ use xmpp::{
     ClientBuilder, ClientType, Event,
 };
 
+use tokio_xmpp::{parsers::disco::DiscoInfoQuery, IqRequest};
+
+use log::debug;
 use std::env::args;
 use std::str::FromStr;
 
@@ -59,6 +62,10 @@ async fn main() -> Result<(), Option<xmpp::Error>> {
                 let message = Message::chat(Some(contact.clone().into()))
                     .with_body(Lang("".to_owned()), "Hello".to_owned());
                 let _ = agent.send_message(message).await;
+                let disco = DiscoInfoQuery { node: None };
+                let req = IqRequest::Get(disco.into());
+                let result = agent.send_iq(Some(contact.clone().into()), req).await;
+                debug!("FOO: Disco Result: {result:?}");
                 let _ = agent.disconnect().await;
             }
             Some(_) => (),

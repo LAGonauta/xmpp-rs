@@ -69,7 +69,7 @@ impl Agent {
             eventq: Arc::new(RwLock::new(eventrx)),
         };
         let _ = tokio::spawn(xml_stream_worker(client, cmdrx, misctx, eventtx));
-        let presence = make_initial_presence(&disco, &node).into();
+        let presence = make_initial_presence(&agent.disco, &agent.node).into();
         let _ = agent.send_presence(presence).await;
         let req = IqRequest::Get(
             Roster {
