@@ -11,10 +11,11 @@ use futures::stream::StreamExt;
 use tokio::{
     sync::mpsc::{UnboundedReceiver, UnboundedSender},
     sync::oneshot,
+    time::{timeout, Duration},
 };
 use tokio_xmpp::{
     parsers::{message::Message, presence::Presence},
-    Client as TokioXmppClient, Event as TokioXmppEvent, IqFailure, IqRequest, IqResponse,
+    Client as TokioXmppClient, Event as TokioXmppEvent, IqFailure, IqRequest, IqResponse, Stanza,
 };
 
 use crate::Event;
@@ -86,7 +87,17 @@ pub(crate) async fn xml_stream_worker(
                     let _ = client.send_stanza(message.into()).await;
                     let _ = response.send(Ok(()));
                 },
-                Some(Request::SendIq { .. }) => debug!("Not handling iq yet"),
+                Some(Request::SendIq { to, data, response }) => {
+                    let token = client.send_iq(to, data).await;
+                    tokio::pin!(token);
+                    let custom_err = Err(IqFailure::SendError(
+                        io::Error::new(io::ErrorKind::ConnectionReset, "Timeout")
+                    ));
+                    let result = timeout(Duration::from_secs(10), token).await;
+                    debug!("BAR000: {result:?}");
+                    let result2 = result.unwrap_or(custom_err);
+                    let _ = response.send(result2);
+                }
                 None => {
                     // Lost client.
                 }
