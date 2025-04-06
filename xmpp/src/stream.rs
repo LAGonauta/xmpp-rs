@@ -13,13 +13,11 @@ use tokio::{
     sync::oneshot,
 };
 use tokio_xmpp::{
-    parsers::{
-        disco::DiscoInfoResult, iq::Iq, message::Message, presence::Presence, roster::Roster,
-    },
+    parsers::{message::Message, presence::Presence},
     Client as TokioXmppClient, Event as TokioXmppEvent, IqFailure, IqRequest, IqResponse,
 };
 
-use crate::{presence::send::make_initial_presence, Event};
+use crate::Event;
 
 #[derive(Debug)]
 pub enum Request {
@@ -32,7 +30,7 @@ pub enum Request {
         response: oneshot::Sender<io::Result<()>>,
     },
     SendIq {
-        to: Jid,
+        to: Option<Jid>,
         data: IqRequest,
         response: oneshot::Sender<Result<IqResponse, IqFailure>>,
     },
@@ -52,28 +50,12 @@ pub(crate) async fn xml_stream_worker(
     mut to_server: UnboundedReceiver<Request>,
     mut _from_server: UnboundedSender<NonTransactional>,
     events: UnboundedSender<Event>,
-    disco: DiscoInfoResult,
-    node: String,
 ) {
     // Get the client online, then continue to normal handling
     // TODO: Isn't that the first event we should get in any case? No need for a loop.
     while let Some(event) = client.next().await {
         match event {
-            TokioXmppEvent::Online { resumed: false, .. } => {
-                let presence = make_initial_presence(&disco, &node).into();
-                let _ = client.send_stanza(presence).await;
-                let iq = Iq::from_get(
-                    "roster",
-                    Roster {
-                        ver: None,
-                        items: vec![],
-                    },
-                )
-                .into();
-                // TODO: Do something with this
-                let _ = client.send_stanza(iq).await;
-                break;
-            }
+            TokioXmppEvent::Online { resumed: false, .. } => break,
             _ => (),
         }
     }

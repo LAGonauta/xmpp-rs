@@ -27,7 +27,8 @@ async fn main() -> Result<(), Option<xmpp::Error>> {
     let mut agent = ClientBuilder::new(jid, password)
         .set_client(ClientType::Bot, "xmpp-rs")
         .set_website("https://xmpp.rs")
-        .build();
+        .build()
+        .await;
 
     let events = agent.events();
     loop {
