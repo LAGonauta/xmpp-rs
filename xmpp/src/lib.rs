@@ -26,13 +26,14 @@ pub mod builder;
 pub mod delay;
 pub mod disco;
 pub mod event;
-pub mod event_loop;
+// pub mod event_loop;
 pub mod feature;
 pub mod iq;
 pub mod message;
 pub mod muc;
 pub mod presence;
 pub mod pubsub;
+pub mod stream;
 pub mod upload;
 
 pub use agent::Agent;

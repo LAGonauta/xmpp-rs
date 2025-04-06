@@ -32,7 +32,7 @@ pub async fn handle_iq_get(
                 let mut disco_info = agent.disco.clone();
                 disco_info.node = query.node;
                 let iq = Iq::from_result(id, Some(disco_info)).with_to(from).into();
-                let _ = agent.client.send_stanza(iq).await;
+                let _ = agent.send_stanza(iq).await;
             }
             Err(err) => {
                 let error = StanzaError::new(
@@ -42,7 +42,7 @@ pub async fn handle_iq_get(
                     &format!("{}", err),
                 );
                 let iq = Iq::from_error(id, error).with_to(from).into();
-                let _ = agent.client.send_stanza(iq).await;
+                let _ = agent.send_stanza(iq).await;
             }
         }
     } else {
@@ -54,6 +54,6 @@ pub async fn handle_iq_get(
             "No handler defined for this kind of iq.",
         );
         let iq = Iq::from_error(id, error).with_to(from).into();
-        let _ = agent.client.send_stanza(iq).await;
+        let _ = agent.send_stanza(iq).await;
     }
 }

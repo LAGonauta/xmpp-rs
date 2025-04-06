@@ -67,7 +67,7 @@ pub async fn send_raw_message<'a>(agent: &mut Agent, settings: RawMessageSetting
     stanza
         .bodies
         .insert(lang.unwrap_or("").to_string(), Body(String::from(message)));
-    agent.client.send_stanza(stanza.into()).await.unwrap();
+    agent.send_stanza(stanza.into()).await.unwrap();
 }
 
 #[derive(Clone, Debug)]

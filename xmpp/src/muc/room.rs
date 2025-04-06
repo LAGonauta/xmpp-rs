@@ -88,7 +88,7 @@ pub async fn join_room<'a>(agent: &mut Agent, settings: JoinRoomSettings<'a>) {
     let (lang, status) = status.unwrap_or(("", ""));
     presence.set_status(String::from(lang), String::from(status));
 
-    let _ = agent.client.send_stanza(presence.into()).await;
+    let _ = agent.send_stanza(presence.into()).await;
 
     agent.rooms_joining.insert(room, nick);
 }
@@ -149,7 +149,7 @@ pub async fn leave_room<'a>(agent: &mut Agent, settings: LeaveRoomSettings<'a>) 
     }
 
     // Send the presence stanza.
-    if let Err(e) = agent.client.send_stanza(presence.into()).await {
+    if let Err(e) = agent.send_stanza(presence.into()).await {
         // Report any errors to the log.
         error!("Failed to send leave room presence: {}", e);
     }
