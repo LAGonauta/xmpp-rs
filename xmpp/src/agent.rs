@@ -15,7 +15,8 @@ use tokio::{
 use crate::{
     jid::{BareJid, Jid},
     message, muc,
-    parsers::{disco::DiscoInfoResult, message::Message, presence::Presence},
+    parsers::{disco::DiscoInfoResult, message::Message, presence::Presence, roster::Roster},
+    presence::send::make_initial_presence,
     stream::{xml_stream_worker, NonTransactional, Request},
     upload, Error, Event, RoomNick,
 };
@@ -43,7 +44,7 @@ pub struct Agent {
 }
 
 impl Agent {
-    pub fn new(
+    pub async fn new(
         client: TokioXmppClient,
         default_nick: RoomNick,
         lang: Vec<String>,
@@ -67,9 +68,17 @@ impl Agent {
             miscq: Arc::new(RwLock::new(miscrx)),
             eventq: Arc::new(RwLock::new(eventrx)),
         };
-        let _ = tokio::spawn(xml_stream_worker(
-            client, cmdrx, misctx, eventtx, disco, node,
-        ));
+        let _ = tokio::spawn(xml_stream_worker(client, cmdrx, misctx, eventtx));
+        let presence = make_initial_presence(&disco, &node).into();
+        let _ = agent.send_presence(presence).await;
+        let req = IqRequest::Get(
+            Roster {
+                ver: None,
+                items: vec![],
+            }
+            .into(),
+        );
+        let _ = agent.send_iq(None::<Jid>, req).await;
         agent
     }
 
@@ -87,7 +96,7 @@ impl Agent {
         }
     }
 
-    pub async fn send_iq(&self, to: Jid, data: IqRequest) -> Result<IqResponse, IqFailure> {
+    pub async fn send_iq(&self, to: Option<Jid>, data: IqRequest) -> Result<IqResponse, IqFailure> {
         let (tx, rx) = oneshot::channel();
         let req = Request::SendIq {
             to,
