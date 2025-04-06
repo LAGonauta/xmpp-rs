@@ -23,7 +23,7 @@ pub async fn handle_iq_result(
 ) {
     // TODO: move private iqs like this one somewhere else, for
     // security reasons.
-    if payload.is("query", ns::ROSTER) && from == agent.client.bound_jid().unwrap().to_bare() {
+    if payload.is("query", ns::ROSTER) && from == agent.bound_jid().unwrap().to_bare() {
         let roster = Roster::try_from(payload).unwrap();
         for item in roster.items.into_iter() {
             events.push(Event::ContactAdded(item));

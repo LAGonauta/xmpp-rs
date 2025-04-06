@@ -7,23 +7,25 @@
 use alloc::sync::Arc;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-#[cfg(feature = "escape-hatch")]
-use tokio::io;
-use tokio::sync::RwLock;
+use tokio::{
+    io,
+    sync::{mpsc, oneshot, RwLock},
+};
 
 use crate::{
-    event_loop,
     jid::{BareJid, Jid},
     message, muc,
-    parsers::disco::DiscoInfoResult,
+    parsers::{disco::DiscoInfoResult, message::Message, presence::Presence},
+    stream::{xml_stream_worker, NonTransactional, Request},
     upload, Error, Event, RoomNick,
 };
-use tokio_xmpp::Client as TokioXmppClient;
-#[cfg(feature = "escape-hatch")]
-use tokio_xmpp::{stanzastream::StanzaToken, Stanza};
+use tokio_xmpp::{Client as TokioXmppClient, IqFailure, IqRequest, IqResponse, Stanza};
+
+fn error_foo() -> io::Error {
+    io::Error::new(io::ErrorKind::ConnectionReset, "lost xml stream worker")
+}
 
 pub struct Agent {
-    pub(crate) client: TokioXmppClient,
     pub(crate) default_nick: Arc<RwLock<RoomNick>>,
     pub(crate) lang: Arc<Vec<String>>,
     pub(crate) disco: DiscoInfoResult,
@@ -34,6 +36,10 @@ pub struct Agent {
     pub(crate) rooms_joined: HashMap<BareJid, RoomNick>,
     pub(crate) rooms_joining: HashMap<BareJid, RoomNick>,
     pub(crate) rooms_leaving: HashMap<BareJid, RoomNick>,
+    // Communication with the xml stream worker
+    pub(crate) cmdq: Arc<RwLock<mpsc::UnboundedSender<Request>>>,
+    pub(crate) miscq: Arc<RwLock<mpsc::UnboundedReceiver<NonTransactional>>>,
+    pub(crate) eventq: Arc<RwLock<mpsc::UnboundedReceiver<Event>>>,
 }
 
 impl Agent {
@@ -44,29 +50,104 @@ impl Agent {
         disco: DiscoInfoResult,
         node: String,
     ) -> Agent {
-        Agent {
-            client,
+        let (cmdtx, cmdrx) = mpsc::unbounded_channel();
+        let (misctx, miscrx) = mpsc::unbounded_channel();
+        let (eventtx, eventrx) = mpsc::unbounded_channel();
+        let agent = Agent {
             default_nick: Arc::new(RwLock::new(default_nick)),
             lang: Arc::new(lang),
-            disco,
-            node,
+            disco: disco.clone(),
+            node: node.clone(),
             uploads: Vec::new(),
             awaiting_disco_bookmarks_type: false,
             rooms_joined: HashMap::new(),
             rooms_joining: HashMap::new(),
             rooms_leaving: HashMap::new(),
+            cmdq: Arc::new(RwLock::new(cmdtx)),
+            miscq: Arc::new(RwLock::new(miscrx)),
+            eventq: Arc::new(RwLock::new(eventrx)),
+        };
+        let _ = tokio::spawn(xml_stream_worker(
+            client, cmdrx, misctx, eventtx, disco, node,
+        ));
+        agent
+    }
+
+    pub async fn disconnect(&self) -> io::Result<()> {
+        let (tx, rx) = oneshot::channel();
+        let req = Request::Disconnect { response: tx };
+
+        match self.cmdq.write().await.send(req) {
+            Ok(()) => (),
+            Err(_) => return Err(error_foo()),
+        };
+        match rx.await {
+            Ok(v) => v,
+            Err(_) => return Err(error_foo()),
         }
     }
 
-    pub async fn disconnect(self) -> Result<(), Error> {
-        self.client.send_end().await
+    pub async fn send_iq(&self, to: Jid, data: IqRequest) -> Result<IqResponse, IqFailure> {
+        let (tx, rx) = oneshot::channel();
+        let req = Request::SendIq {
+            to,
+            data,
+            response: tx,
+        };
+
+        match self.cmdq.write().await.send(req) {
+            Ok(_) => (),
+            Err(_) => return Err(IqFailure::SendError(error_foo())),
+        };
+        match rx.await {
+            Ok(v) => v,
+            Err(_) => return Err(IqFailure::SendError(error_foo())),
+        }
     }
 
-    #[cfg(feature = "escape-hatch")]
-    pub async fn send_stanza<S: Into<Stanza>>(&mut self, st: S) -> Result<StanzaToken, io::Error> {
-        self.client.send_stanza(st.into()).await
+    pub async fn send_message(&mut self, message: Message) -> io::Result<()> {
+        let (tx, rx) = oneshot::channel();
+        let req = Request::SendMessage {
+            message,
+            response: tx,
+        };
+
+        match self.cmdq.write().await.send(req) {
+            Ok(()) => (),
+            Err(_) => return Err(error_foo()),
+        };
+        match rx.await {
+            Ok(v) => v,
+            Err(_) => return Err(error_foo()),
+        }
     }
 
+    pub async fn send_presence(&self, presence: Presence) -> io::Result<()> {
+        let (tx, rx) = oneshot::channel();
+        let req = Request::SendPresence {
+            presence,
+            response: tx,
+        };
+
+        match self.cmdq.write().await.send(req) {
+            Ok(()) => (),
+            Err(_) => return Err(error_foo()),
+        };
+        match rx.await {
+            Ok(v) => v,
+            Err(_) => return Err(error_foo()),
+        }
+    }
+
+    pub fn misc_receiver(&mut self) -> Arc<RwLock<mpsc::UnboundedReceiver<NonTransactional>>> {
+        Arc::clone(&self.miscq)
+    }
+
+    pub fn events(&mut self) -> Arc<RwLock<mpsc::UnboundedReceiver<Event>>> {
+        Arc::clone(&self.eventq)
+    }
+
+    // TODO: Old API, remove? Readapt?
     pub async fn join_room<'a>(&mut self, settings: muc::room::JoinRoomSettings<'a>) {
         muc::room::join_room(self, settings).await
     }
@@ -79,12 +160,12 @@ impl Agent {
         muc::room::leave_room(self, settings).await
     }
 
-    pub async fn send_raw_message<'a>(&mut self, settings: message::send::RawMessageSettings<'a>) {
-        message::send::send_raw_message(self, settings).await
+    pub async fn send_stanza(&self, _stanza: Stanza) -> Result<(), Error> {
+        Ok(())
     }
 
-    pub async fn send_message<'a>(&mut self, settings: message::send::MessageSettings<'a>) {
-        message::send::send_message(self, settings).await
+    pub async fn send_raw_message<'a>(&mut self, settings: message::send::RawMessageSettings<'a>) {
+        message::send::send_raw_message(self, settings).await
     }
 
     pub async fn send_room_message<'a>(&mut self, settings: muc::room::RoomMessageSettings<'a>) {
@@ -98,11 +179,6 @@ impl Agent {
         muc::private_message::send_room_private_message(self, settings).await
     }
 
-    /// Wait for new events, or Error::Disconnected when connection is closed and will not reconnect.
-    pub async fn wait_for_events(&mut self) -> Vec<Event> {
-        event_loop::wait_for_events(self).await
-    }
-
     pub async fn upload_file_with(&mut self, service: &str, path: &Path) {
         upload::send::upload_file_with(self, service, path).await
     }
@@ -111,6 +187,7 @@ impl Agent {
     ///
     /// If the client is not connected, this will be None.
     pub fn bound_jid(&self) -> Option<&Jid> {
-        self.client.bound_jid()
+        // self.client.bound_jid()
+        None
     }
 }

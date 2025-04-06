@@ -31,5 +31,5 @@ pub async fn handle_iq_set(
         "No handler defined for this kind of iq.",
     );
     let iq = Iq::from_error(id, error).with_to(from).into();
-    let _ = agent.client.send_stanza(iq).await;
+    let _ = agent.send_stanza(iq).await;
 }
