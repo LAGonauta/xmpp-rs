@@ -47,6 +47,18 @@ pub enum NonTransactional {
     Message(Message),
 }
 
+impl From<Message> for NonTransactional {
+    fn from(message: Message) -> Self {
+        Self::Message(message)
+    }
+}
+
+impl From<Presence> for NonTransactional {
+    fn from(presence: Presence) -> Self {
+        Self::Presence(presence)
+    }
+}
+
 pub(crate) enum RequestAction {
     Disconnect,
     LostClient,
@@ -94,7 +106,7 @@ pub(crate) async fn handle_requests(
 pub(crate) async fn xml_stream_worker(
     mut client: TokioXmppClient,
     mut to_server: UnboundedReceiver<Request>,
-    mut _from_server: UnboundedSender<NonTransactional>,
+    mut from_server: UnboundedSender<NonTransactional>,
     events: UnboundedSender<Event>,
 ) {
     // Get the client online, then continue to normal handling
@@ -117,7 +129,15 @@ pub(crate) async fn xml_stream_worker(
                 ControlFlow::Continue(_) => (),
             },
             msg = client.next() => match msg {
-                Some(st) => println!("Stanza: {:?}", st),
+                Some(TokioXmppEvent::Stanza(stanza)) => {
+                    println!("Stanza: {:?}", stanza);
+                    let _ = match stanza {
+                        Stanza::Message(st) => from_server.send(st.into()),
+                        Stanza::Presence(st) => from_server.send(st.into()),
+                        _ => Ok(()),
+                    };
+                }
+                Some(event) => println!("TokioXmppEvent: {event:?}"),
                 None => break,
             }
         }
