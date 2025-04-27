@@ -5,7 +5,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use std::io;
-use std::ops::ControlFlow;
 
 use crate::jid::Jid;
 use futures::stream::StreamExt;
@@ -60,6 +59,7 @@ impl From<Presence> for NonTransactional {
 }
 
 pub(crate) enum RequestAction {
+    Noop,
     Disconnect,
     LostClient,
 }
@@ -67,21 +67,21 @@ pub(crate) enum RequestAction {
 pub(crate) async fn handle_requests(
     client: &mut TokioXmppClient,
     req: Option<Request>,
-) -> ControlFlow<RequestAction, ()> {
+) -> RequestAction {
     match req {
         Some(Request::Disconnect { response }) => {
             let _ = response.send(Ok(()));
-            ControlFlow::Break(RequestAction::Disconnect)
+            RequestAction::Disconnect
         }
         Some(Request::SendPresence { presence, response }) => {
             let _ = client.send_stanza(presence.into()).await;
             let _ = response.send(Ok(()));
-            ControlFlow::Continue(())
+            RequestAction::Noop
         }
         Some(Request::SendMessage { message, response }) => {
             let _ = client.send_stanza(message.into()).await;
             let _ = response.send(Ok(()));
-            ControlFlow::Continue(())
+            RequestAction::Noop
         }
         Some(Request::SendIq { to, data, response }) => {
             let token = client.send_iq(to, data).await;
@@ -94,11 +94,11 @@ pub(crate) async fn handle_requests(
             debug!("BAR000: {result:?}");
             let result2 = result.unwrap_or(custom_err);
             let _ = response.send(result2);
-            ControlFlow::Continue(())
+            RequestAction::Noop
         }
         None => {
             // Lost client.
-            ControlFlow::Break(RequestAction::LostClient)
+            RequestAction::LostClient
         }
     }
 }
@@ -125,8 +125,11 @@ pub(crate) async fn xml_stream_worker(
     loop {
         tokio::select! {
             req = to_server.recv() => match handle_requests(&mut client, req).await {
-                ControlFlow::Break(_) => disconnect = true,
-                ControlFlow::Continue(_) => (),
+                RequestAction::Disconnect | RequestAction::LostClient => {
+                    disconnect = true;
+                    break;
+                }
+                RequestAction::Noop => (),
             },
             msg = client.next() => match msg {
                 Some(TokioXmppEvent::Stanza(stanza)) => {
