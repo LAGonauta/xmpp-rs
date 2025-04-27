@@ -11,6 +11,7 @@ use quote::{quote, ToTokens};
 use syn::*;
 
 /// A single state in a parser or serializer state machine.
+#[derive(Clone)]
 pub(crate) struct State {
     /// Name of the state enum variant for this state.
     name: Ident,
@@ -121,10 +122,11 @@ pub(crate) struct FromEventsSubmachine {
     /// States and state transition implementations.
     pub(crate) states: Vec<State>,
 
-    /// Initializer expression.
+    /// Initializer snippet.
     ///
-    /// This expression must evaluate to a
-    /// `Result<#state_ty_ident, xso::FromEventsError>`.
+    /// The structure needed here depends on the
+    /// [`FromEventsStateMachine::mode`] field of the final state machine this
+    /// submachine is compiled to or merged into.
     pub(crate) init: TokenStream,
 }
 
@@ -176,6 +178,7 @@ impl FromEventsSubmachine {
             state_defs,
             advance_match_arms,
             variants: vec![FromEventsEntryPoint { init: self.init }],
+            mode: FromEventsMatchMode::default(),
             pre_init: TokenStream::default(),
             fallback: None,
         }
@@ -311,6 +314,38 @@ impl AsItemsSubmachine {
         }
     }
 
+    /// Insert a state into the element header state chain.
+    ///
+    /// It is not possible to add, remove or access a field from within this
+    /// state; all data from the first state will be passed through this state
+    /// unaltered.
+    ///
+    /// `name` must be the unambiguous name of the state.
+    ///
+    /// `item` must be an expression which generates the `Item` to be emitted
+    /// from this state.
+    pub(crate) fn with_extra_header_state(mut self, name: Ident, item: TokenStream) -> Self {
+        // We always have at least three states: ElementHeadStart,
+        // ElementHeadEnd, ElementFoot.
+        assert!(self.states.len() >= 3);
+
+        // We then use the first state after the ElementHeadStart as template.
+        // It does not really matter which one we use, as long as we do not
+        // use ElementHeadStart (because that would be before the element
+        // header) or any state after the ElementHeadEnd.
+        let mut template = self.states[1].clone();
+        // Override all fields but decl and destructure. Those define the data
+        // which is carried by the State, and we must keep that intact to pass
+        // the data through the state machine unaltered.
+        template.name = name;
+        template.uses_mut = None;
+        template.advance_body = quote! { ::core::option::Option::Some(#item) };
+
+        self.states.insert(1, template);
+
+        self
+    }
+
     /// Update the [`init`][`Self::init`] field in-place.
     ///
     /// The function will receive a reference to the current `init` value,
@@ -341,6 +376,43 @@ pub(crate) struct AsItemsEntryPoint {
     ///
     /// The state enum type is available as `Self` in that context.
     init: TokenStream,
+}
+
+/// Control how a state machine attempts to match elements.
+#[derive(Default)]
+pub(crate) enum FromEventsMatchMode {
+    /// Element matching works by chaining the individual submachine's init
+    /// code.
+    ///
+    /// Each submachine has to provide an expression which evaluates to a
+    /// `Result<#state_ty_ident, xso::FromEventsError>` in its
+    /// [`FromEventsSubmachine::init`] code.
+    ///
+    /// If the expression evaluates to
+    /// `Err(FromEventsError::Mismatch { .. })`, the next submachine in merge
+    /// order is tried. If no further submachines exist, the
+    /// [`fallback`][`FromEventsStateMachine::fallback`] code
+    /// is injected (or the mismatch is returned if no fallback code exists.)
+    ///
+    /// This is the default mode.
+    #[default]
+    Chained,
+
+    /// Element matching works with a `match .. { .. }` block.
+    ///
+    /// Each submachine has to provide a match arm (`pattern => result,`)
+    /// snippet in its [`FromEventsSubmachine::init`] code. The `result` must
+    /// evaluate to a `Result<#state_ty_ident, xso::FromEventsError>`.
+    ///
+    /// The statemachine will generate a final arm (`_ => #fallback,`) using
+    /// the [`fallback`][`FromEventsStateMachine::fallback`] code
+    /// if it exists, and a normal `Mismatch` error otherwise.
+    ///
+    /// The `pattern` must be compatible to the `expr` provided here.
+    Matched {
+        /// Expression which the arms match against.
+        expr: TokenStream,
+    },
 }
 
 /// # State machine to implement `xso::FromEventsBuilder`
@@ -380,6 +452,13 @@ pub(crate) struct FromEventsStateMachine {
     /// If absent, a `FromEventsError::Mismatch` is generated.
     fallback: Option<TokenStream>,
 
+    /// Configure how the element is matched.
+    ///
+    /// This controls the syntax required in each submachine's
+    /// [`FromEventsSubmachine::init`]. See [`FromEventsMatchMode`] for
+    /// details.
+    mode: FromEventsMatchMode,
+
     /// A sequence of enum variant declarations, separated and terminated by
     /// commas.
     state_defs: TokenStream,
@@ -408,8 +487,9 @@ impl FromEventsStateMachine {
             state_defs: TokenStream::default(),
             advance_match_arms: TokenStream::default(),
             pre_init: TokenStream::default(),
-            variants: Vec::new(),
             fallback: None,
+            mode: FromEventsMatchMode::default(),
+            variants: Vec::new(),
         }
     }
 
@@ -441,6 +521,13 @@ impl FromEventsStateMachine {
         self.fallback = Some(code);
     }
 
+    /// Set the matching mode for the rendered state machine.
+    ///
+    /// See [`FromEventsMatchMode`] for details.
+    pub(crate) fn set_match_mode(&mut self, mode: FromEventsMatchMode) {
+        self.mode = mode;
+    }
+
     /// Render the state machine as a token stream.
     ///
     /// The token stream contains the following pieces:
@@ -465,25 +552,8 @@ impl FromEventsStateMachine {
             variants,
             pre_init,
             fallback,
+            mode,
         } = self;
-
-        let mut init_body = pre_init;
-        for variant in variants {
-            let FromEventsEntryPoint { init } = variant;
-            init_body.extend(quote! {
-                let (name, mut attrs) = match { { let _ = &mut attrs; } #init } {
-                    ::core::result::Result::Ok(v) => return ::core::result::Result::Ok(v),
-                    ::core::result::Result::Err(::xso::error::FromEventsError::Invalid(e)) => return ::core::result::Result::Err(::xso::error::FromEventsError::Invalid(e)),
-                    ::core::result::Result::Err(::xso::error::FromEventsError::Mismatch { name, attrs }) => (name, attrs),
-                };
-            })
-        }
-
-        let fallback = fallback.unwrap_or_else(|| {
-            quote! {
-                ::core::result::Result::Err(::xso::error::FromEventsError::Mismatch { name, attrs })
-            }
-        });
 
         let output_ty_ref = make_ty_ref(output_ty);
 
@@ -497,6 +567,50 @@ impl FromEventsStateMachine {
             Some(validate_fn) => {
                 quote! {
                     #validate_fn(&mut value)?;
+                }
+            }
+        };
+
+        let fallback = fallback.unwrap_or_else(|| {
+            quote! {
+                ::core::result::Result::Err(::xso::error::FromEventsError::Mismatch { name, attrs })
+            }
+        });
+
+        let new_body = match mode {
+            FromEventsMatchMode::Chained => {
+                let mut init_body = pre_init;
+                for variant in variants {
+                    let FromEventsEntryPoint { init } = variant;
+                    init_body.extend(quote! {
+                        let (name, mut attrs) = match { { let _ = &mut attrs; } #init } {
+                            ::core::result::Result::Ok(v) => return ::core::result::Result::Ok(v),
+                            ::core::result::Result::Err(::xso::error::FromEventsError::Invalid(e)) => return ::core::result::Result::Err(::xso::error::FromEventsError::Invalid(e)),
+                            ::core::result::Result::Err(::xso::error::FromEventsError::Mismatch { name, attrs }) => (name, attrs),
+                        };
+                    })
+                }
+
+                quote! {
+                    #init_body
+                    { let _ = &mut attrs; }
+                    #fallback
+                }
+            }
+
+            FromEventsMatchMode::Matched { expr } => {
+                let mut match_body = TokenStream::default();
+                for variant in variants {
+                    let FromEventsEntryPoint { init } = variant;
+                    match_body.extend(init);
+                }
+
+                quote! {
+                    #pre_init
+                    match #expr {
+                        #match_body
+                        _ => #fallback,
+                    }
                 }
             }
         };
@@ -561,9 +675,7 @@ impl FromEventsStateMachine {
                     mut attrs: ::xso::exports::rxml::AttrMap,
                     ctx: &::xso::Context<'_>,
                 ) -> ::core::result::Result<Self, ::xso::error::FromEventsError> {
-                    #init_body
-                    { let _ = &mut attrs; }
-                    #fallback
+                    #new_body
                 }
             }
         })
