@@ -130,14 +130,14 @@ pub(crate) async fn xml_stream_worker(
             },
             msg = client.next() => match msg {
                 Some(TokioXmppEvent::Stanza(stanza)) => {
-                    println!("Stanza: {:?}", stanza);
+                    debug!("Stanza: {:?}", stanza);
                     let _ = match stanza {
                         Stanza::Message(st) => from_server.send(st.into()),
                         Stanza::Presence(st) => from_server.send(st.into()),
                         _ => Ok(()),
                     };
                 }
-                Some(event) => println!("TokioXmppEvent: {event:?}"),
+                Some(event) => debug!("TokioXmppEvent: {event:?}"),
                 None => break,
             }
         }
