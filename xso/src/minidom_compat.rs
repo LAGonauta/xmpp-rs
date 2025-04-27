@@ -28,6 +28,8 @@ use crate::{
 };
 
 /// State machine for converting a minidom Element into rxml events.
+///
+/// See [`IntoEvents`] for when this is still used.
 enum IntoEventsInner {
     /// Element header: the element is still intact and we need to generate
     /// the [`rxml::Event::StartElement`] event from the namespace, name, and
@@ -61,6 +63,12 @@ enum IntoEventsInner {
 // NOTE to developers: The limitations are not fully trivial to overcome:
 // the attributes use a BTreeMap internally, which does not offer a `drain`
 // iterator.
+#[deprecated(
+    since = "0.1.3",
+    note = "obsolete since the transition to AsXml. no replacement."
+)]
+// NOTE: instead of deleting this, make it non-pub to be able to continue to
+// use it in IntoEventsInner.
 pub fn make_start_ev_parts(el: &Element) -> Result<(rxml::QName, AttrMap), Error> {
     let name = NcName::try_from(el.name())?;
     let namespace = Namespace::from(el.ns());
@@ -95,6 +103,7 @@ impl IntoEventsInner {
     fn next(&mut self) -> Result<Option<Event>, Error> {
         match self {
             IntoEventsInner::Header(ref mut el) => {
+                #[allow(deprecated)]
                 let (qname, attrs) = make_start_ev_parts(el)?;
                 let event = Event::StartElement(EventMetrics::zero(), qname, attrs);
 
@@ -137,9 +146,10 @@ impl IntoEventsInner {
 
 /// Convert a [`minidom::Element`] into [`rxml::Event`]s.
 ///
-/// This can be constructed from the
-/// [`IntoXml::into_event_iter`][`crate::IntoXml::into_event_iter`]
-/// implementation on [`minidom::Element`].
+/// This is a helper struct for [`FromEventsViaElement`]. We cannot use
+/// [`ElementAsXml`] there for lifetime reasons: The [`FromXml`] trait does
+/// not allow a lifetime parameter on the `Builder` type or passing arbitrary
+/// data into the builder.
 struct IntoEvents(IntoEventsInner);
 
 impl IntoEvents {
@@ -176,7 +186,7 @@ enum AsXmlState<'a> {
         /// Remaining child nodes (text and/or children) to emit.
         nodes: minidom::element::Nodes<'a>,
 
-        /// When emitting a child element, this is a nested [`IntoEvents`]
+        /// When emitting a child element, this is a nested [`ElementAsXml`]
         /// instance for that child element.
         nested: Option<Box<ElementAsXml<'a>>>,
     },
@@ -447,6 +457,11 @@ where
 
 /// Helper struct to stream a struct which implements conversion
 /// to [`minidom::Element`].
+// NOTE to developers: The 'x lifetime looks unnecessary, but in fact we need
+// it because of the `AsXml` signature. It requires the iterator type to have
+// a lifetime parameter which matches the Item's lifetimes. Even though it
+// would strictly be valid to return something with 'static lifetime when any
+// other lifetime 'a is required, rustc doesn't let us do that.
 pub struct AsItemsViaElement<'x> {
     iter: EventToItem<IntoEvents>,
     lifetime_binding: PhantomData<Item<'x>>,

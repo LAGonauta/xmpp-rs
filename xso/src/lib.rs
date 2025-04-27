@@ -104,7 +104,6 @@ use alloc::{
     vec::Vec,
 };
 
-#[doc(inline)]
 pub use text::TextCodec;
 
 #[doc(inline)]
@@ -151,24 +150,33 @@ pub trait AsXml {
     fn as_xml_iter(&self) -> Result<Self::ItemIter<'_>, self::error::Error>;
 }
 
-/// Additional parsing context supplied to [`FromEventsBuilder`]
-/// implementations.
+/// # Parsing context for [`FromEventsBuilder`]
+///
+/// For the most part, [`FromEventsBuilder`] implementations can work with
+/// only the information inside the [`rxml::Event`] which is delivered to
+/// them (and any information they may have stored from previous events).
+///
+/// However, there is (currently) one special case: the `xml:lang` attribute.
+/// That attribute is inherited across the entire document tree hierarchy. If
+/// the parsed element is not the top-level element, there may be an implicit
+/// value for `xml:lang`.
+#[derive(Debug)]
 pub struct Context<'x> {
     language: Option<&'x str>,
 }
 
 impl<'x> Context<'x> {
     /// A context suitable for the beginning of the document.
+    ///
+    /// `xml:lang` is assumed to be unset.
     pub fn empty() -> Self {
         Self { language: None }
     }
 
-    /// Create a new context.
-    ///
-    /// - `language` must be the effective value of the `xml:lang` value at
-    ///   the end of the current event.
-    pub fn new(language: Option<&'x str>) -> Self {
-        Self { language }
+    /// Set the effective `xml:lang` value on the context and return it.
+    pub fn with_language(mut self, language: Option<&'x str>) -> Self {
+        self.language = language;
+        self
     }
 
     /// Return the `xml:lang` value in effect at the end of the event which
@@ -248,18 +256,13 @@ pub trait FromXml {
 
 /// Trait allowing to convert XML text to a value.
 ///
-/// This trait is similar to [`core::str::FromStr`], however, due to
-/// restrictions imposed by the orphan rule, a separate trait is needed.
-/// Implementations for many standard library types are available. In
-/// addition, the following feature flags can enable more implementations:
+/// This trait is similar to [`FromStr`][`core::str::FromStr`], however, to
+/// allow specialisation for XML<->Text conversion, a separate trait is
+/// introduced. Unlike `FromStr`, this trait allows taking ownership of the
+/// original text data, potentially saving allocations.
 ///
-/// - `jid`: `jid::Jid`, `jid::BareJid`, `jid::FullJid`
-/// - `uuid`: `uuid::Uuid`
-///
-/// Because of this unfortunate situation, we are **extremely liberal** with
-/// accepting optional dependencies for this purpose. You are very welcome to
-/// make merge requests against this crate adding support for parsing
-/// third-party crates.
+/// **Important:** See the [`text`][`crate::text`] module's documentation
+/// for notes regarding implementations for types from third-party crates.
 pub trait FromXmlText: Sized {
     /// Convert the given XML text to a value.
     fn from_xml_text(data: String) -> Result<Self, self::error::Error>;
@@ -306,17 +309,8 @@ impl<T: FromXmlText> FromXmlText for Box<T> {
 /// serialisation in XML text, you should *only* implement
 /// [`AsOptionalXmlText`] and omit the [`AsXmlText`] implementation.
 ///
-/// This trait is implemented for many standard library types implementing
-/// [`core::fmt::Display`]. In addition, the following feature flags can enable
-/// more implementations:
-///
-/// - `jid`: `jid::Jid`, `jid::BareJid`, `jid::FullJid`
-/// - `uuid`: `uuid::Uuid`
-///
-/// Because of the unfortunate situation as described in [`FromXmlText`], we
-/// are **extremely liberal** with accepting optional dependencies for this
-/// purpose. You are very welcome to make merge requests against this crate
-/// adding support for parsing third-party crates.
+/// **Important:** See the [`text`][`crate::text`] module's documentation
+/// for notes regarding implementations for types from third-party crates.
 pub trait AsXmlText {
     /// Convert the value to an XML string in a context where an absent value
     /// cannot be represented.
@@ -342,6 +336,13 @@ impl AsXmlText for String {
 }
 
 impl AsXmlText for str {
+    /// Return the borrowed string contents.
+    fn as_xml_text(&self) -> Result<Cow<'_, str>, self::error::Error> {
+        Ok(Cow::Borrowed(self))
+    }
+}
+
+impl AsXmlText for &str {
     /// Return the borrowed string contents.
     fn as_xml_text(&self) -> Result<Cow<'_, str>, self::error::Error> {
         Ok(Cow::Borrowed(self))
@@ -380,6 +381,9 @@ impl<T: AsXmlText> AsXmlText for &T {
 /// If your type can be serialised as both (text and attribute) but needs
 /// special handling in attributes, implement [`AsXmlText`] but provide a
 /// custom implementation of [`AsXmlText::as_optional_xml_text`].
+///
+/// **Important:** See the [`text`][`crate::text`] module's documentation
+/// for notes regarding implementations for types from third-party crates.
 pub trait AsOptionalXmlText {
     /// Convert the value to an XML string in a context where an absent value
     /// can be represented.
@@ -401,7 +405,7 @@ impl<T: AsXmlText> AsOptionalXmlText for Option<T> {
     }
 }
 
-/// Control how unknown attributes are handled.
+/// # Control how unknown attributes are handled
 ///
 /// The variants of this enum are referenced in the
 /// `#[xml(on_unknown_attribute = ..)]` which can be used on structs and
@@ -438,7 +442,7 @@ impl UnknownAttributePolicy {
     }
 }
 
-/// Control how unknown children are handled.
+/// # Control how unknown child elements are handled
 ///
 /// The variants of this enum are referenced in the
 /// `#[xml(on_unknown_child = ..)]` which can be used on structs and
@@ -475,8 +479,44 @@ impl UnknownChildPolicy {
     }
 }
 
-/// Attempt to transform a type implementing [`AsXml`] into another
-/// type which implements [`FromXml`].
+/// # Transform a value into another value via XML
+///
+/// This function takes `from`, converts it into XML using its [`AsXml`]
+/// implementation and builds a `T` from it (without buffering the tree in
+/// memory).
+///
+/// If conversion fails, a [`Error`][`crate::error::Error`] is returned. In
+/// particular, if `T` expects a different element header than the header
+/// provided by `from`,
+/// [`Error::TypeMismatch`][`crate::error::Error::TypeMismatch`] is returned.
+///
+/// ## Example
+///
+#[cfg_attr(
+    not(all(feature = "std", feature = "macros")),
+    doc = "Because the std or macros feature was not enabled at doc build time, the example cannot be tested.\n\n```ignore\n"
+)]
+#[cfg_attr(all(feature = "std", feature = "macros"), doc = "\n```\n")]
+/// # use xso::{AsXml, FromXml, transform};
+/// #[derive(AsXml)]
+/// #[xml(namespace = "urn:example", name = "foo")]
+/// struct Source {
+///     #[xml(attribute = "xml:lang")]
+///     lang: &'static str,
+/// }
+///
+/// #[derive(FromXml, PartialEq, Debug)]
+/// #[xml(namespace = "urn:example", name = "foo")]
+/// struct Dest {
+///     #[xml(lang)]
+///     lang: Option<String>,
+/// }
+///
+/// assert_eq!(
+///     Dest { lang: Some("en".to_owned()) },
+///     transform(&Source { lang: "en" }).unwrap(),
+/// );
+/// ```
 pub fn transform<T: FromXml, F: AsXml>(from: &F) -> Result<T, self::error::Error> {
     let mut languages = rxml::xml_lang::XmlLangStack::new();
     let mut iter = self::rxml_util::ItemToEvent::new(from.as_xml_iter()?);
@@ -486,7 +526,11 @@ pub fn transform<T: FromXml, F: AsXml>(from: &F) -> Result<T, self::error::Error
         _ => panic!("into_event_iter did not start with StartElement event!"),
     };
     languages.push_from_attrs(&attrs);
-    let mut sink = match T::from_events(qname, attrs, &Context::new(languages.current())) {
+    let mut sink = match T::from_events(
+        qname,
+        attrs,
+        &Context::empty().with_language(languages.current()),
+    ) {
         Ok(v) => v,
         Err(self::error::FromEventsError::Mismatch { .. }) => {
             return Err(self::error::Error::TypeMismatch)
@@ -496,7 +540,7 @@ pub fn transform<T: FromXml, F: AsXml>(from: &F) -> Result<T, self::error::Error
     for event in iter {
         let event = event?;
         languages.handle_event(&event);
-        if let Some(v) = sink.feed(event, &Context::new(languages.current()))? {
+        if let Some(v) = sink.feed(event, &Context::empty().with_language(languages.current()))? {
             return Ok(v);
         }
     }
@@ -510,14 +554,23 @@ pub fn transform<T: FromXml, F: AsXml>(from: &F) -> Result<T, self::error::Error
 /// function will return the element unharmed if its element header does not
 /// match the expectations of `T`.
 #[cfg(feature = "minidom")]
+#[deprecated(
+    since = "0.1.3",
+    note = "obsolete since the transition to AsXml, which works by reference; use xso::transform instead."
+)]
 pub fn try_from_element<T: FromXml>(
     from: minidom::Element,
 ) -> Result<T, self::error::FromElementError> {
     let mut languages = rxml::xml_lang::XmlLangStack::new();
+    #[allow(deprecated)]
     let (qname, attrs) = minidom_compat::make_start_ev_parts(&from)?;
 
     languages.push_from_attrs(&attrs);
-    let mut sink = match T::from_events(qname, attrs, &Context::new(languages.current())) {
+    let mut sink = match T::from_events(
+        qname,
+        attrs,
+        &Context::empty().with_language(languages.current()),
+    ) {
         Ok(v) => v,
         Err(self::error::FromEventsError::Mismatch { .. }) => {
             return Err(self::error::FromElementError::Mismatch(from))
@@ -548,7 +601,7 @@ pub fn try_from_element<T: FromXml>(
     for event in iter {
         let event = event?;
         languages.handle_event(&event);
-        if let Some(v) = sink.feed(event, &Context::new(languages.current()))? {
+        if let Some(v) = sink.feed(event, &Context::empty().with_language(languages.current()))? {
             return Ok(v);
         }
     }
@@ -558,56 +611,90 @@ pub fn try_from_element<T: FromXml>(
     unreachable!("minidom::Element did not produce enough events to complete element")
 }
 
-#[cfg(feature = "std")]
-fn map_nonio_error<T>(r: Result<T, io::Error>) -> Result<T, self::error::Error> {
-    match r {
-        Ok(v) => Ok(v),
-        Err(e) => match e.downcast::<rxml::Error>() {
-            Ok(e) => Err(e.into()),
-            Err(_) => unreachable!("I/O error cannot be caused by &[]"),
-        },
-    }
-}
+/// # Parse a value from a byte slice containing XML data
+///
+/// This function parses the XML found in `buf`, assuming it contains a
+/// complete XML document (with optional XML declaration) and builds a `T`
+/// from it (without buffering the tree in memory).
+///
+/// If conversion fails, a [`Error`][`crate::error::Error`] is returned. In
+/// particular, if `T` expects a different element header than the element
+/// header at the root of the document in `bytes`,
+/// [`Error::TypeMismatch`][`crate::error::Error::TypeMismatch`] is returned.
+///
+/// ## Example
+///
+#[cfg_attr(
+    not(feature = "macros"),
+    doc = "Because the macros feature was not enabled at doc build time, the example cannot be tested.\n\n```ignore\n"
+)]
+#[cfg_attr(feature = "macros", doc = "\n```\n")]
+/// # use xso::{AsXml, FromXml, from_bytes};
+/// #[derive(FromXml, PartialEq, Debug)]
+/// #[xml(namespace = "urn:example", name = "foo")]
+/// struct Foo {
+///     #[xml(attribute)]
+///     a: String,
+/// }
+///
+/// assert_eq!(
+///     Foo { a: "some-value".to_owned() },
+///     from_bytes(b"<foo xmlns='urn:example' a='some-value'/>").unwrap(),
+/// );
+/// ```
+pub fn from_bytes<T: FromXml>(mut buf: &[u8]) -> Result<T, self::error::Error> {
+    use rxml::{error::EndOrError, Parse};
 
-#[cfg(feature = "std")]
-fn read_start_event(
-    r: &mut impl Iterator<Item = io::Result<rxml::Event>>,
-) -> Result<(rxml::QName, rxml::AttrMap), self::error::Error> {
-    for ev in r {
-        match map_nonio_error(ev)? {
-            rxml::Event::XmlDeclaration(_, rxml::XmlVersion::V1_0) => (),
-            rxml::Event::StartElement(_, name, attrs) => return Ok((name, attrs)),
-            _ => {
+    let mut languages = rxml::xml_lang::XmlLangStack::new();
+    let mut parser = rxml::Parser::new();
+    let (name, attrs) = loop {
+        match parser.parse(&mut buf, true) {
+            Ok(Some(rxml::Event::XmlDeclaration(_, rxml::XmlVersion::V1_0))) => (),
+            Ok(Some(rxml::Event::StartElement(_, name, attrs))) => break (name, attrs),
+            Err(EndOrError::Error(e)) => return Err(self::error::Error::XmlError(e)),
+            Ok(None) | Err(EndOrError::NeedMoreData) => {
+                return Err(self::error::Error::XmlError(rxml::Error::InvalidEof(Some(
+                    rxml::error::ErrorContext::DocumentBegin,
+                ))))
+            }
+            Ok(Some(_)) => {
                 return Err(self::error::Error::Other(
                     "Unexpected event at start of document",
                 ))
             }
         }
-    }
-    Err(self::error::Error::XmlError(rxml::Error::InvalidEof(Some(
-        rxml::error::ErrorContext::DocumentBegin,
-    ))))
-}
-
-/// Attempt to parse a type implementing [`FromXml`] from a byte buffer
-/// containing XML data.
-#[cfg(feature = "std")]
-pub fn from_bytes<T: FromXml>(mut buf: &[u8]) -> Result<T, self::error::Error> {
-    let mut reader = rxml::XmlLangTracker::wrap(rxml::Reader::new(&mut buf));
-    let (name, attrs) = read_start_event(&mut reader)?;
-    let mut builder = match T::from_events(name, attrs, &Context::new(reader.language())) {
+    };
+    languages.push_from_attrs(&attrs);
+    let mut builder = match T::from_events(
+        name,
+        attrs,
+        &Context::empty().with_language(languages.current()),
+    ) {
         Ok(v) => v,
         Err(self::error::FromEventsError::Mismatch { .. }) => {
-            return Err(self::error::Error::TypeMismatch)
+            return Err(self::error::Error::TypeMismatch);
         }
-        Err(self::error::FromEventsError::Invalid(e)) => return Err(e),
+        Err(self::error::FromEventsError::Invalid(e)) => {
+            return Err(e);
+        }
     };
-    while let Some(ev) = reader.next() {
-        if let Some(v) = builder.feed(map_nonio_error(ev)?, &Context::new(reader.language()))? {
-            return Ok(v);
+
+    loop {
+        match parser.parse(&mut buf, true) {
+            Ok(Some(ev)) => {
+                languages.handle_event(&ev);
+                if let Some(v) =
+                    builder.feed(ev, &Context::empty().with_language(languages.current()))?
+                {
+                    return Ok(v);
+                }
+            }
+            Err(EndOrError::Error(e)) => return Err(self::error::Error::XmlError(e)),
+            Ok(None) | Err(EndOrError::NeedMoreData) => {
+                return Err(self::error::Error::XmlError(rxml::Error::InvalidEof(None)))
+            }
         }
     }
-    Err(self::error::Error::XmlError(rxml::Error::InvalidEof(None)))
 }
 
 #[cfg(feature = "std")]
@@ -634,12 +721,49 @@ fn read_start_event_io(
     ))
 }
 
-/// Attempt to parse a type implementing [`FromXml`] from a reader.
+/// # Parse a value from a [`io::BufRead`][`std::io::BufRead`]
+///
+/// This function parses the XML found in `r`, assuming it contains a
+/// complete XML document (with optional XML declaration) and builds a `T`
+/// from it (without buffering the tree in memory).
+///
+/// If conversion fails, a [`Error`][`crate::error::Error`] is returned. In
+/// particular, if `T` expects a different element header than the element
+/// header at the root of the document in `r`,
+/// [`Error::TypeMismatch`][`crate::error::Error::TypeMismatch`] is returned.
+///
+/// ## Example
+///
+#[cfg_attr(
+    not(feature = "macros"),
+    doc = "Because the macros feature was not enabled at doc build time, the example cannot be tested.\n\n```ignore\n"
+)]
+#[cfg_attr(feature = "macros", doc = "\n```\n")]
+/// # use xso::{AsXml, FromXml, from_reader};
+/// # use std::io::BufReader;
+/// #[derive(FromXml, PartialEq, Debug)]
+/// #[xml(namespace = "urn:example", name = "foo")]
+/// struct Foo {
+///     #[xml(attribute)]
+///     a: String,
+/// }
+///
+/// // let file = ..
+/// # let file = &mut &b"<foo xmlns='urn:example' a='some-value'/>"[..];
+/// assert_eq!(
+///     Foo { a: "some-value".to_owned() },
+///     from_reader(BufReader::new(file)).unwrap(),
+/// );
+/// ```
 #[cfg(feature = "std")]
 pub fn from_reader<T: FromXml, R: io::BufRead>(r: R) -> io::Result<T> {
     let mut reader = rxml::XmlLangTracker::wrap(rxml::Reader::new(r));
     let (name, attrs) = read_start_event_io(&mut reader)?;
-    let mut builder = match T::from_events(name, attrs, &Context::new(reader.language())) {
+    let mut builder = match T::from_events(
+        name,
+        attrs,
+        &Context::empty().with_language(reader.language()),
+    ) {
         Ok(v) => v,
         Err(self::error::FromEventsError::Mismatch { .. }) => {
             return Err(self::error::Error::TypeMismatch)
@@ -651,7 +775,7 @@ pub fn from_reader<T: FromXml, R: io::BufRead>(r: R) -> io::Result<T> {
     };
     while let Some(ev) = reader.next() {
         if let Some(v) = builder
-            .feed(ev?, &Context::new(reader.language()))
+            .feed(ev?, &Context::empty().with_language(reader.language()))
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
         {
             return Ok(v);
@@ -663,7 +787,34 @@ pub fn from_reader<T: FromXml, R: io::BufRead>(r: R) -> io::Result<T> {
     ))
 }
 
-/// Attempt to serialise a type implementing [`AsXml`] to a vector of bytes.
+/// # Serialize a value to UTF-8-encoded XML
+///
+/// This function takes `xso`, converts it into XML using its [`AsXml`]
+/// implementation and serialises the resulting XML events into a `Vec<u8>`.
+///
+/// If serialisation fails, an error is returned instead.
+///
+/// ## Example
+///
+#[cfg_attr(
+    not(feature = "macros"),
+    doc = "Because the macros feature was not enabled at doc build time, the example cannot be tested.\n\n```ignore\n"
+)]
+#[cfg_attr(feature = "macros", doc = "\n```\n")]
+/// # use xso::{AsXml, FromXml, to_vec};
+/// # use std::io::BufReader;
+/// #[derive(AsXml, PartialEq, Debug)]
+/// #[xml(namespace = "urn:example", name = "foo")]
+/// struct Foo {
+///     #[xml(attribute)]
+///     a: String,
+/// }
+///
+/// assert_eq!(
+///     b"<foo xmlns='urn:example' a='some-value'></foo>",
+///     &to_vec(&Foo { a: "some-value".to_owned() }).unwrap()[..],
+/// );
+/// ```
 pub fn to_vec<T: AsXml>(xso: &T) -> Result<Vec<u8>, self::error::Error> {
     let iter = xso.as_xml_iter()?;
     let mut writer = rxml::writer::Encoder::new();
@@ -675,10 +826,20 @@ pub fn to_vec<T: AsXml>(xso: &T) -> Result<Vec<u8>, self::error::Error> {
     Ok(buf)
 }
 
-/// Return true if the string contains exclusively XML whitespace.
+/// # Test if a string contains exclusively XML whitespace
 ///
-/// XML whitespace is defined as U+0020 (space), U+0009 (tab), U+000a
-/// (newline) and U+000d (carriage return).
+/// This function returns true if `s` contains only XML whitespace. XML
+/// whitespace is defined as U+0020 (space), U+0009 (tab), U+000a (newline)
+/// and U+000d (carriage return), so this test is implemented on bytes instead
+/// of codepoints for efficiency.
+///
+/// # Example
+///
+/// ```
+/// # use xso::is_xml_whitespace;
+/// assert!(is_xml_whitespace(" \t\r\n  "));
+/// assert!(!is_xml_whitespace("  hello  "));
+/// ```
 pub fn is_xml_whitespace<T: AsRef<[u8]>>(s: T) -> bool {
     s.as_ref()
         .iter()
