@@ -439,7 +439,7 @@ impl<Io: AsyncWrite, T: FromXml + AsXml> XmlStream<Io, T> {
                 WriteState::Failed => unreachable!(), // caught by check_ok()
             }
         }
-        this.inner.poll_shutdown(cx)
+        this.inner.poll_flush(cx)
     }
 }
 
