@@ -25,9 +25,20 @@ XXXX-YY-ZZ RELEASER <admin@example.com>
       - `Component` is now gated behind `insecure-tcp` feature flag
       - `XMPPStream` and `XmppCodec` were removed in favour of the newly
         implemented `tokio_xmpp::xmlstream module.
+      - The TLS-related feature flags have been completely reworked to make
+        them easier to use. The `tls-rust-*`, `tls-native` and `starttls-*`
+        feature flags have been removed in favour of more concise flag names
+        identifying the TLS backends directly (`aws_lc_rs`, `ring`,
+        `native-tls`). The `starttls` feature is now independent of the
+        specific backend (but a backend still needs to be enabled for
+        compilation to succeed).
+
+        Please refer to the crate docs for details. (!581)
     * Added:
       - Support for sending IQ requests while tracking their responses in a
         Future.
+      - `rustls` is now re-exported if it is enabled, to allow applications to
+        set the default crypto provider if needed. (!581)
     * Changes:
       - On Linux, once the TLS session is established, we can delegate the
         actual encryption and decryption to the kernel, which in turn can

@@ -19,6 +19,8 @@ use rand::{thread_rng, Rng};
 
 use futures::StreamExt;
 
+#[cfg(feature = "rustls-any-backend")]
+use tokio_xmpp::rustls;
 use tokio_xmpp::{
     connect::{DnsConfig, StartTlsServerConnector},
     parsers::{
@@ -30,9 +32,25 @@ use tokio_xmpp::{
     xmlstream::Timeouts,
 };
 
+#[cfg(all(
+    feature = "rustls-any-backend",
+    not(any(feature = "aws_lc_rs", feature = "ring"))
+))]
+compile_error!("using rustls (e.g. via the ktls feature) needs an enabled rustls backend feature (either aws_lc_rs or ring).");
+
 #[tokio::main]
 async fn main() {
     env_logger::init();
+
+    #[cfg(all(feature = "aws_lc_rs", not(feature = "ring")))]
+    rustls::crypto::aws_lc_rs::default_provider()
+        .install_default()
+        .expect("failed to install rustls crypto provider");
+
+    #[cfg(all(feature = "ring"))]
+    rustls::crypto::ring::default_provider()
+        .install_default()
+        .expect("failed to install rustls crypto provider");
 
     let args: Vec<String> = args().collect();
     if args.len() != 3 {
@@ -74,8 +92,13 @@ async fn main() {
                 iq.to = Some(domain.clone());
                 stream.send(Box::new(iq.into())).await;
             }
-            ev = stream.next() => {
-                log::info!("{:?}", ev);
+            ev = stream.next() => match ev {
+                Some(ev) => {
+                    log::info!("{:?}", ev);
+                }
+                None => {
+                    panic!("stream terminated unexpectedly!");
+                }
             }
         }
     }

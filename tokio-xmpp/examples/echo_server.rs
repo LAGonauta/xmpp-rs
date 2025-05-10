@@ -1,6 +1,7 @@
 use futures::{SinkExt, StreamExt};
 use tokio::{self, io, net::TcpSocket};
 
+use tokio_xmpp::rustls;
 use tokio_xmpp::{
     minidom::Element,
     parsers::stream_features::StreamFeatures,
@@ -9,6 +10,10 @@ use tokio_xmpp::{
 
 #[tokio::main]
 async fn main() -> Result<(), io::Error> {
+    rustls::crypto::aws_lc_rs::default_provider()
+        .install_default()
+        .expect("failed to install rustls crypto provider");
+
     // TCP socket
     let address = "127.0.0.1:5222".parse().unwrap();
     let socket = TcpSocket::new_v4()?;
