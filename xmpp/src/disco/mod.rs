@@ -20,7 +20,7 @@ use crate::Agent;
 
 pub async fn handle_disco_info_result(agent: &mut Agent, disco: DiscoInfoResult, from: Jid) {
     // Safe unwrap because no DISCO is received when we are not online
-    if from == agent.client.bound_jid().unwrap().to_bare() && agent.awaiting_disco_bookmarks_type {
+    if from == agent.bound_jid().unwrap().to_bare() && agent.awaiting_disco_bookmarks_type {
         info!("Received disco info about bookmarks type");
         // Trigger bookmarks query
         // TODO: only send this when the JoinRooms feature is enabled.
@@ -35,7 +35,7 @@ pub async fn handle_disco_info_result(agent: &mut Agent, disco: DiscoInfoResult,
         if perform_bookmarks2 {
             // XEP-0402 bookmarks (modern)
             let iq = Iq::from_get("bookmarks", PubSub::Items(Items::new(ns::BOOKMARKS2))).into();
-            let _ = agent.client.send_stanza(iq).await;
+            let _ = agent.send_stanza(iq).await;
         } else {
             // XEP-0048 v1.0 bookmarks (legacy)
             let iq = Iq::from_get(
@@ -45,7 +45,7 @@ pub async fn handle_disco_info_result(agent: &mut Agent, disco: DiscoInfoResult,
                 },
             )
             .into();
-            let _ = agent.client.send_stanza(iq).await;
+            let _ = agent.send_stanza(iq).await;
         }
     } else {
         unimplemented!("Ignored disco#info response from {}", from);

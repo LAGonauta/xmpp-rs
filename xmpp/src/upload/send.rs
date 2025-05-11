@@ -27,5 +27,5 @@ pub async fn upload_file_with(agent: &mut Agent, service: &str, path: &Path) {
     agent
         .uploads
         .push((String::from("upload1"), to, path.to_path_buf()));
-    agent.client.send_stanza(request.into()).await.unwrap();
+    agent.send_stanza(request.into()).await.unwrap();
 }

@@ -46,7 +46,6 @@ webpki-roots = ["tokio-xmpp/webpki-roots"]
 starttls = ["tokio-xmpp/starttls"]
 
 avatars = []
-escape-hatch = []
 syntax-highlighting = [ "tokio-xmpp/syntax-highlighting" ]
 # Enable serde support in jid crate
 serde = [ "tokio-xmpp/serde" ]

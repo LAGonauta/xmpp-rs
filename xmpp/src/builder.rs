@@ -148,7 +148,7 @@ impl<C: ServerConnector> ClientBuilder<'_, C> {
         }
     }
 
-    pub fn build(self) -> Agent {
+    pub async fn build(self) -> Agent {
         let jid: Jid = if let Some(resource) = &self.resource {
             self.jid.with_resource_str(resource).unwrap().into()
         } else {
@@ -161,14 +161,14 @@ impl<C: ServerConnector> ClientBuilder<'_, C> {
             self.server_connector.clone(),
             self.timeouts,
         );
-        self.build_impl(client)
+        self.build_impl(client).await
     }
 
     // This function is meant to be used for testing build
-    pub(crate) fn build_impl(self, client: TokioXmppClient) -> Agent {
+    pub(crate) async fn build_impl(self, client: TokioXmppClient) -> Agent {
         let disco = self.make_disco();
         let node = self.website;
 
-        Agent::new(client, self.default_nick, self.lang, disco, node)
+        Agent::new(client, self.default_nick, self.lang, disco, node).await
     }
 }
