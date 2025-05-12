@@ -12,13 +12,21 @@ use tokio_xmpp::parsers::roster::Item as RosterItem;
 use crate::{delay::StanzaTimeInfo, Error, MessageId, RoomNick};
 
 #[derive(Debug)]
+/// An event sent from the server to the client, either notifying that something happened, or
+/// simply informing the client about an existing state.
 pub enum Event {
+    /// The client has connected to the server.
     Online,
+    /// The client has disconnected from the server, the event stream will end after this.
     Disconnected(Error),
+    /// A contact was added.
     ContactAdded(RosterItem),
+    /// A contact was removed from the roster.
     ContactRemoved(RosterItem),
+    /// A contact was changed.
     ContactChanged(RosterItem),
     #[cfg(feature = "avatars")]
+    /// An avatar was retrieved from the server, containing the JID of the contact and the filename
     AvatarRetrieved(Jid, String),
     /// A chat message was received. It may have been delayed on the network.
     /// - The [`MessageId`] is a unique identifier for this message.
@@ -32,8 +40,11 @@ pub enum Event {
     /// - The [`String`] is the new body of the message, to replace the old one.
     /// - The [`StanzaTimeInfo`] is the time the message correction was sent/received
     ChatMessageCorrection(MessageId, BareJid, String, StanzaTimeInfo),
+    /// An event signaling that a room was joined; after this the client should receive messages from the room and may send messages to it.
     RoomJoined(BareJid),
+    /// An event signaling that the room was left; after this the client should not receive messages from the room and should not send messages to it.
     RoomLeft(BareJid),
+    /// A message was received from a room.
     RoomMessage(Option<MessageId>, BareJid, RoomNick, String, StanzaTimeInfo),
     /// A message in a MUC was corrected/edited.
     /// - The [`MessageId`] is the ID of the message that was corrected.
@@ -57,6 +68,8 @@ pub enum Event {
     /// - The [`String`] is the new body of the message, to replace the old one.
     /// - The [`StanzaTimeInfo`] is the time the message correction was sent/received
     RoomPrivateMessageCorrection(MessageId, BareJid, RoomNick, String, StanzaTimeInfo),
+    /// A service message was received.
     ServiceMessage(Option<MessageId>, BareJid, String, StanzaTimeInfo),
+    /// A file has been uploaded over HTTP; contains the URL of the file.
     HttpUploadedFile(String),
 }
