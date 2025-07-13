@@ -53,6 +53,14 @@ Version NEXT:
       - `xso::convert_via_fromstr_and_display`, a declarative macro to provide
         `AsXmlText` and `FromXmlText` implementations based on the standard
         library's `Display` and `FromStr` traits.
+      - `AsXmlDyn`, a dyn-compatible variant of `AsXml` (!573).
+      - `FromXml::xml_name_matcher()` and related types, which allow `FromXml`
+        implementors to provide cachable hints to callers about which XML
+        elements are valid candidates for parsing (!573).
+      - `Xso<dyn Trait>`, a Box-like struct which can hold a dynamically-typed
+        XSO, alongside related traits and (declarative) macros (!573).
+      - `XsoVec<dyn Trait>`, a container which can hold dynamically-typed
+        XSOs (!573).
     * Changes
       - Generated AsXml iterator and FromXml builder types are now
         doc(hidden), to not clutter hand-written documentation with auto
