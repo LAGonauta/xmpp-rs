@@ -1,37 +1,59 @@
-Version NEXT:
-  * Changes
-    * Almost make the whole crate `no_std`, only `std::io` is still remaining.
-    * Update rxml dependency to 0.13.
-  * Fixes
-    * Remove warnings for elided lifetimes (rustc 1.90)
-    * Fixes serialization and ensure prefixes are set on Element when using
-      `Element::from_reader_with_prefixes`.
+# Changelog
 
-Version 0.16, released 2024-07-23:
-  * Breaking
-    * Element comparison returns unequal when number of nodes is unequal.
-  * Changes
-    * New `Element::append_text` method.
-    * Update rxml to 0.11.0
-  * Fixes
-    * Prevent splitting of text nodes in TreeBuilder when there is no element in between.
-    * Update to edition 2021.
-    * Fix clippy lints, and other compiler warnings.
+All notable changes to this project will be documented in this file.
 
-Version 0.15.2, released 2023-05-13:
-  * Changes
-    * Fix a memory corruption on closing tags for elements with a name longer
-      than 24 bytes
-    * Only enable the mt features of rxml, we don’t need any additional one
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Version 0.15.1, released 2023-01-15:
-  * Changes
-    * Add `Element::from_reader_with_prefixes`
-    * (#44) Add test ensuring parsing two namespaces resolv
+## [Unreleased]
 
-Version 0.15.0, released 2022-07-13:
-  * Changes
-    * Drop quick-xml dependency (astro1, jssfr)
+### Changed
+
+* Almost make the whole crate `no_std`, only `std::io` is still remaining.
+* Update rxml dependency to 0.13.
+
+## Fixed
+
+* Remove warnings for elided lifetimes (rustc 1.90)
+* Fixes serialization and ensure prefixes are set on Element when using
+  `Element::from_reader_with_prefixes`.
+
+## [0.16.0] - 2024-07-23
+
+### Changed
+
+* Element comparison returns unequal when number of nodes is unequal.
+* New `Element::append_text` method.
+* Update rxml to 0.11.0
+
+### Fixed
+
+* Prevent splitting of text nodes in TreeBuilder when there is no element in between.
+* Update to edition 2021.
+* Fix clippy lints, and other compiler warnings.
+
+## [0.15.2] - 2023-05-13
+
+### Changed
+
+* Fix a memory corruption on closing tags for elements with a name longer than
+  24 bytes
+* Only enable the mt features of rxml, we don’t need any additional one
+
+## [0.15.1] - 2023-01-15
+
+### Changed
+
+* Add `Element::from_reader_with_prefixes`
+* (#44) Add test ensuring parsing two namespaces resolv
+
+## [0.15.0] - 2022-07-13
+
+### Changed
+
+* Drop quick-xml dependency (astro1, jssfr)
+
+## [Previous releases]
 
 Version 0.14.0, released 2022-03-07:
   * Changes
@@ -91,7 +113,7 @@ Version 0.9.1, released 2018-05-29:
 
 Version 0.9.0, released 2018-04-10:
   * Small changes
-    - Upgrade quick_xml to 0.12.1
+    - Upgrade quick\_xml to 0.12.1
 
 Version 0.8.0, released 2018-02-18:
   * Additions
@@ -104,7 +126,7 @@ Version 0.6.2, released 2017-08-27:
 
 Version 0.6.1, released 2017-08-20:
   * Additions
-    - Astro added Element::has_ns, which checks whether an element's namespace matches the passed argument. ( https://gitlab.com/lumi/minidom-rs/merge_requests/16 )
+    - Astro added Element::has\_ns, which checks whether an element's namespace matches the passed argument. ( https://gitlab.com/lumi/minidom-rs/merge_requests/16 )
     - Link Mauve updated the quick-xml dependency to the latest version.
   * Fixes
     - Because break value is now stable, Link Mauve rewrote some code marked FIXME to use it.
@@ -117,4 +139,4 @@ Version 0.6.0, released 2017-08-13:
 
 Version 0.5.0, released 2017-06-10:
   * Big changes
-    - Eijebong made parsing a lot faster by switching the crate from xml-rs to quick_xml. ( https://gitlab.com/lumi/minidom-rs/merge_requests/11 )
+    - Eijebong made parsing a lot faster by switching the crate from xml-rs to quick\_xml. ( https://gitlab.com/lumi/minidom-rs/merge_requests/11 )
