@@ -96,6 +96,9 @@ XXXX-YY-ZZ RELEASER <admin@example.com>
           using the `split()` method.
         - The inverse is possible through the `assemble()` methods on
           IqPayload, IqHeader and Iq, whichever is more convenient.
+      - The type of jingle_rtp::Description::ssrc has been changed from
+        Option<String> to Option<u32>, in accordance with XEP-0167 version
+        1.2.3 and RFC 3550. (!602)
     * New parsers/serialisers:
       - Stream Features (RFC 6120) (!400)
       - Spam Reporting (XEP-0377) (!506)
