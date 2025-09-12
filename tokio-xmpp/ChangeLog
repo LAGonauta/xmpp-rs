@@ -34,6 +34,8 @@ XXXX-YY-ZZ RELEASER <admin@example.com>
         compilation to succeed).
 
         Please refer to the crate docs for details. (!581)
+      - Don't unwrap in client auth when provided JID doesn't contain a
+        localpart. Let sasl error out so that it's handled down the chain. (!243)
     * Added:
       - Add new `direct-tls` connection method to the `Client`. (!585)
       - Support for sending IQ requests while tracking their responses in a

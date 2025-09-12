@@ -1001,9 +1001,39 @@ mod tests {
     fn can_parse_bare_jids() {
         assert_eq!(
             BareJid::from_str("a@b.c"),
-            Ok(BareJid::new("a@b.c").unwrap())
+            Ok(BareJid::from_parts(
+                Some(NodeRef::from_str_unchecked("a")),
+                DomainRef::from_str_unchecked("b.c")
+            ))
         );
-        assert_eq!(BareJid::from_str("b.c"), Ok(BareJid::new("b.c").unwrap()));
+        assert_eq!(
+            BareJid::from_str("b.c"),
+            Ok(BareJid::from_parts(
+                None,
+                DomainRef::from_str_unchecked("b.c")
+            ))
+        );
+        assert_eq!(
+            BareJid::from_str("test"),
+            Ok(BareJid::from_parts(
+                None,
+                DomainRef::from_str_unchecked("test")
+            ))
+        );
+        assert_eq!(
+            BareJid::from_str("localhost"),
+            Ok(BareJid::from_parts(
+                None,
+                DomainRef::from_str_unchecked("localhost")
+            ))
+        );
+        assert_eq!(
+            BareJid::from_str("test@localhost"),
+            Ok(BareJid::from_parts(
+                Some(NodeRef::from_str_unchecked("test")),
+                DomainRef::from_str_unchecked("localhost")
+            ))
+        );
     }
 
     #[test]

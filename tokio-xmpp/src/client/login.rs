@@ -109,15 +109,20 @@ pub async fn client_auth<C: ServerConnector>(
     password: String,
     timeouts: Timeouts,
 ) -> Result<(StreamFeatures, XmppStream<C::Stream>), Error> {
-    let username = jid.node().unwrap().as_str();
-
     let (xmpp_stream, channel_binding) = server.connect(&jid, ns::JABBER_CLIENT, timeouts).await?;
     let (features, xmpp_stream) = xmpp_stream.recv_features().await?;
 
-    let creds = Credentials::default()
-        .with_username(username)
-        .with_password(password)
-        .with_channel_binding(channel_binding);
+    // Create credentials with or without a username. Let sasl tell us if it's required or not.
+    let creds = if let Some(username) = jid.node() {
+        Credentials::default()
+            .with_username(username.as_str())
+            .with_password(password)
+            .with_channel_binding(channel_binding)
+    } else {
+        Credentials::default()
+            .with_password(password)
+            .with_channel_binding(channel_binding)
+    };
     // Authenticated (unspecified) stream
     let stream = auth(xmpp_stream, &features.sasl_mechanisms, creds).await?;
     let stream = stream
