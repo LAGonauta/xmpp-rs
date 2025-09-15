@@ -299,6 +299,9 @@ pub mod reactions;
 /// XEP-0478: Stream Limits Advertisement
 pub mod stream_limits;
 
+/// XEP-0482: Call Invites
+pub mod call_invites;
+
 /// XEP-0484: Fast Authentication Streamlining Tokens
 pub mod fast;
 

@@ -102,6 +102,7 @@ XXXX-YY-ZZ RELEASER <admin@example.com>
       - Extensible SASL Profile (XEP-0388)
       - SASL Channel-Binding Type Capability (XEP-0440)
       - Stream Limits Advertisement (XEP-0478)
+      - Call Invites (XEP-0482)
       - Message Displayed Synchronization (XEP-0490)
       - RFC 6120 stream errors and starttls nonzas
       - XEP-0045 mediated invites
