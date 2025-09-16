@@ -1,192 +1,203 @@
-Version NEXT:
-XXXX-YY-ZZ RELEASER <admin@example.com>
-    * Breaking
-      - MIX (XEP-0369) has been removed, it has failed to gain any traction in
-        the XMPP ecosystem and is actively being replaced with better
-        alternatives based on MUC.
-      - The `alternate_address` field of
-        `xmpp_parsers::stanza_error::StanzaError` has been moved into the
-        corresponding enum variants of the
-        `xmpp_parsers::stanza_error::DefinedCondition` where it may occur.
-      - The `xmpp_parsers::mix::Participant::jid` and `..::Mix::jid` fields
-        are now of type `BareJid` (instead of `String`), as they should always
-        have been. This influences various other places, such as these
-        struct's constructors.
-      - The rtt module has been changed to make use of xso on enums. This
-        allows us to simplify the `Action` type to include all three possible
-        variants directly in the enum, rather than as separate types which are
-        then included in `Action`.  Also `Action::Erase::num` is now a wrapper
-        type around u32, which lets us implement a custom Default on it.
-        (!416)
-      - The cert_management module is now using `Option` instead of `bool` to
-        check whether a child element is present or not, as this is currently
-        implemented in xso.  We might revert that change if we implement flag
-        metas in xso before the next release.
-      - The forwarding module now hardcodes that its child is a message in the
-        jabber:client namespace.  It previously half-followed the schema, but
-        nothing so far uses it for anything but this message.  We can always
-        change it again once any other specification allows e.g. presences or
-        iqs.
-      - Module `jingle_thumnails` has been renamed to `jingle_thumbnails`.  It
-        now respect the latest version of the XEP, with the width and height
-        being limited to 0..65535 and the media-type being optional (!475).
-      - The bookmarks2 Conference `extensions` child is now an
-        `Option<Extensions>` instead of a `Vec<Element>`, to distinguish
-        between it being absent or empty (!472).
-      - Replace all boolean attributes with the `bool` type, so that we can
-        use them just like normal booleans. The following structs are deprecated:
-        pubsub::pubsub::Notify, bookmarks2::Autojoin, extdisco::Restricted,
-        fast::Tls0Rtt, legacy_omemo::IsPreKey, mam::Complete, sm::ResumeAttr (!476)
-      - bookmarks::Conference and bookmarks2::Conference use ResourcePart to store
-        the optional nickname instead of a String (!485)
-      - pubsub Item and pubsub#event Item are now distinct structs (!503)
-      - message::Message id field is now Option<message::Id> instead of
-        Option<String> (!504)
-      - message_correction::Replace id field is now Id instead of String (!504)
-      - `Caps::hash` has been split into `Caps::hash` (the algo) and
-        `Caps::ver` (the actual hash), to reflect the attributes (!517)
-      - muc::MucUser now has an `invite` field
-      - cert_management::Append::no_cert_management,
-        cert_management::Item::no_cert_management,
-        ssm::StreamManagement::optional and starttls::StartTls::required are
-        now proper bools, instead of Option<ZeroSizedType> (!518)
-      - vCard-temp queries have been split into vcard::VCardQuery (!522)
-      - http_upload’s Header type has been split into HeaderName, an enum
-        containing only the name of the header, and the Header struct with
-        both a name and a value(!530)
-      - pubsub::Event is now the wrapper for the pubsub::event::Payload enum,
-        and the PublishedItems and RetractedItems have been merged into the
-        Items sub-struct.  These replace the previous PubSubEvent enum (!531)
-      - Handshake::from_password_and_stream_id() became
-        Handshake::from_stream_id_and_password(), with the two parameters
-        having been exchanged, and the stream_id is now a String instead of
-        &str.
-      - pubsub::Owner is now a wrapper for the pubsub::owner::Paylolad enum,
-        and all its direct children have been merged into this enum (!532)
-      - time::TimeResult has been ported to use xso. Use From/Into to convert
-        it to/from chrono::DateTime values. The numbered member `0` does not
-        exist anymore (!551).
-      - stanza_error::StanzaError has been ported to use xso (!552).
-      - data_forms has been ported to use xso. This introduces a couple subtle
-        breaking changes for data_forms::DataForm, in particular:
+# Changelog
 
-          - the `from_type` member was replaced by a pair of functions.
-          - if the form contains a FORM_TYPE field, it will be part of the
-            `fields` member (unlike before, where that field was removed).
-      - message::Message has been ported to use xso (!560). This causes several
-        breaking changes:
+All notable changes to this project will be documented in this file.
 
-        1. the message::Body and message::Subject newtypes have been removed
-           and replaced by bare Strings
-        2. a message::Lang newtype has been introduced for the language of
-           message parts.
-        3. the message::Thread type was converted from a single-element
-           tuple-like struct to a struct with named fields to support the
-           optional `parent` attribute.
-      - presence::Presence has been ported to use xso (!477). It also uses the
-        message::Lang newtype since !561.
-      - iq::Iq has been ported to use xso (!572). That entails a couple
-        breaking changes:
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-        - The IqType type has been removed and loosely replaced by the
-          IqPayload type.
-        - The Iq type is now an enum. Access to `from`, `to` and `id` needs
-          to happen via the provided accessor functions, by `match`-ing the
-          enum variant or by splitting the Iq into its IqHeader and IqPayload
-          using the `split()` method.
-        - The inverse is possible through the `assemble()` methods on
-          IqPayload, IqHeader and Iq, whichever is more convenient.
-    * New parsers/serialisers:
-      - Stream Features (RFC 6120) (!400)
-      - Spam Reporting (XEP-0377) (!506)
-      - Extensible SASL Profile (XEP-0388)
-      - SASL Channel-Binding Type Capability (XEP-0440)
-      - Stream Limits Advertisement (XEP-0478)
-      - Message Displayed Synchronization (XEP-0490)
-      - RFC 6120 stream errors and starttls nonzas
-      - XEP-0045 mediated invites
-      - Push Notifications (XEP-0357) (!543)
-      - JSON Containers (XEP-0335) (!546)
-      - Verifying HTTP Requests via XMPP (XEP-0070)
-    * Improvements:
-      - Add support for undocumented `<optional/> in XEP-0198 feature
-        advertisment, for compatibility with servers in the wild.
-      - Add support application-specific error conditions in XEP-0198
-      - Keep unsupported vCard elements as `minidom::Element`, so that they
-        get serialized back instead of being dropped.  We now also test for
-        the size of these elements (!472).
-      - Add Message::extract_valid_payload method to warn in case of failure
-        and return simply Option<T> instead of Result<Option<T>> (!497)
-      - Add Message::get_best_body_cloned and Message::get_best_subject_cloned
-        to clone automatically when performance is not an issue (!497)
-      - Fix compatibility to uuid 1.12
-      - Implement Default for Tune
-      - Re-export xso::error::FromElementError.
+## [Unreleased]
 
-Version 0.21.0:
-2024-07-25 Emmanuel Gil Peyrot <linkmauve@linkmauve.fr>
-    * New parsers/serialisers:
-        - Private XML Storage (XEP-0049), only enough for bookmarks.
-        - vcard-temp (XEP-0054), only enough for the PHOTO element.
-        - Out of Band Data (XEP-0066), only the annotation part used for file
-          sharing in Conversations.
-        - Data Forms Validation (XEP-0122).
-        - vCard-Based Avatars (XEP-0153).
-        - Jingle Content Thumbnails (XEP-264).
-        - Bind 2 (XEP-0386).
-        - Fast Authentication Streamlining Tokens (XEP-0484).
-    * Improvements:
-        - Replace many usages of our custom macros with the new xso crate,
-          which will ultimately allow streaming directly from the rxml XML
-          parser (in a SAX way) into our parsed structs, without going through
-          minidom in the middle.
-        - Re-export the jid and minidom modules, not their inner symbols.
-        - Use edition 2021, no more use TryFrom/TryInto! \o/
-        - Add serde feature, passed to jid crate
-        - Update XEP-0084 avatars to 1.1.4, which allows for avatars bigger
-          than 64 KiB.
-        - Make it easy to convert from bookmarks1 to bookmarks2.
-        - Ignore the 'code' attribute on errors, deprecated with XEP-0086 in
-          2007 but still sent by some legacy clients or servers it seems.
-        - Implement flip-page and metadata for XEP-0313 (Message Archive
-          Management).
-        - Add support for XEP-0059 (Result Set Management) for XEP-0030
-          disco#items.
-        - When disable-validation is enable, stop validating XEP-0030 rules.
-        - Make TryFrom<Element> chainable.
-        - Add a Message::extract_payload() function.
-        - Add a PubSubEvent::node_name() function, to simplify matching on the
-          node name from any of the enum variants.
-        - PubSub elements can now be compared for equality.
-        - Ignore incorrect FORM_TYPE fields as per XEP-0068.
-        - Allow fixed fields and desc in XEP-0004 (Data Forms).
-        - Add constructors for DataForm and Field, to simplify their creation.
-        - Make it possible to specify an alternate JID on <gone/> and
-          <redirect/> stanza errors.
-    * Bugfixes:
-        - Fix XEP-0257 serialisation
-        - Fix stanza error parsing of multiple languages.
-        - Fix all typos in the codebase found by codespell.
+### Changed
 
-Version 0.20.0:
-2023-08-17 Maxime “pep” Buquet <pep@bouah.net>, Emmanuel Gil Peyrot <linkmauve@linkmauve.fr>
-    * New parsers/serialisers:
-        - Message Reactions (XEP-0444)
-    * Improvements:
-        - Update dependencies
-        - muc::user::Item: Added with_ helpers
-        - Correct cargo doc warnings
-        - Presence now has constructors for each variant so you don't have to
-          import presence::Type, where Presence::available represents type None (#79)
-        - Presence::with_payload builds a payload into the presence (#79)
-        - Message now has constructors for each type ; Message::new still builds a Chat type (#78)
-        - Message::with_body builder method appends a body in a given language to the message (#78)
-        - Derive PartialEq on Iq
-        - impl MessagePayload for MucUser
-        - Add MucUser::with_statuses and ::with_items
-    * Breaking changes:
-        - Removed the 'serde' feature. Add it directly by using 'jid'.
-          `jid = { version = "*", features = ["serde"] }`.
+- MIX (XEP-0369) has been removed, it has failed to gain any traction in the
+  XMPP ecosystem and is actively being replaced with better alternatives based
+  on MUC.
+- The `alternate_address` field of `xmpp_parsers::stanza_error::StanzaError`
+  has been moved into the corresponding enum variants of the
+  `xmpp_parsers::stanza_error::DefinedCondition` where it may occur.
+- The `xmpp_parsers::mix::Participant::jid` and `..::Mix::jid` fields are now
+  of type `BareJid` (instead of `String`), as they should always have been.
+  This influences various other places, such as these struct's constructors.
+- The rtt module has been changed to make use of xso on enums. This allows us
+  to simplify the `Action` type to include all three possible variants
+  directly in the enum, rather than as separate types which are then included
+  in `Action`.  Also `Action::Erase::num` is now a wrapper type around u32,
+  which lets us implement a custom Default on it. (!416)
+- The cert\_management module is now using `Option` instead of `bool` to check
+  whether a child element is present or not, as this is currently implemented
+  in xso.  We might revert that change if we implement flag metas in xso
+  before the next release.
+- The forwarding module now hardcodes that its child is a message in the
+  jabber:client namespace.  It previously half-followed the schema, but
+  nothing so far uses it for anything but this message.  We can always change
+  it again once any other specification allows e.g. presences or iqs.
+- Module `jingle_thumnails` has been renamed to `jingle_thumbnails`.  It now
+  respect the latest version of the XEP, with the width and height being
+  limited to 0..65535 and the media-type being optional (!475).
+- The bookmarks2 Conference `extensions` child is now an `Option<Extensions>`
+  instead of a `Vec<Element>`, to distinguish between it being absent or empty
+  (!472).
+- Replace all boolean attributes with the `bool` type, so that we can use them
+  just like normal booleans. The following structs are deprecated:
+  pubsub::pubsub::Notify, bookmarks2::Autojoin, extdisco::Restricted,
+  fast::Tls0Rtt, legacy\_omemo::IsPreKey, mam::Complete, sm::ResumeAttr (!476)
+- bookmarks::Conference and bookmarks2::Conference use ResourcePart to store
+  the optional nickname instead of a String (!485)
+- pubsub Item and pubsub#event Item are now distinct structs (!503)
+- message::Message id field is now Option<message::Id> instead of
+  Option<String> (!504)
+- message\_correction::Replace id field is now Id instead of String (!504)
+- `Caps::hash` has been split into `Caps::hash` (the algo) and `Caps::ver`
+  (the actual hash), to reflect the attributes (!517)
+- muc::MucUser now has an `invite` field
+- cert\_management::Append::no\_cert\_management,
+  cert\_management::Item::no\_cert\_management, ssm::StreamManagement::optional
+  and starttls::StartTls::required are now proper bools, instead of
+  Option<ZeroSizedType> (!518)
+- vCard-temp queries have been split into vcard::VCardQuery (!522)
+- http\_upload’s Header type has been split into HeaderName, an enum containing
+  only the name of the header, and the Header struct with both a name and a
+  value(!530)
+- pubsub::Event is now the wrapper for the pubsub::event::Payload enum, and
+  the PublishedItems and RetractedItems have been merged into the Items
+  sub-struct.  These replace the previous PubSubEvent enum (!531)
+- Handshake::from\_password\_and\_stream\_id() became
+  Handshake::from\_stream\_id\_and\_password(), with the two parameters having
+  been exchanged, and the stream\_id is now a String instead of &str.
+- pubsub::Owner is now a wrapper for the pubsub::owner::Paylolad enum, and all
+  its direct children have been merged into this enum (!532)
+- time::TimeResult has been ported to use xso. Use From/Into to convert it
+  to/from chrono::DateTime values. The numbered member `0` does not exist
+  anymore (!551).
+- stanza\_error::StanzaError has been ported to use xso (!552).
+- data\_forms has been ported to use xso. This introduces a couple subtle
+  breaking changes for data\_forms::DataForm, in particular:
+  - the `from_type` member was replaced by a pair of functions.
+  - if the form contains a FORM\_TYPE field, it will be part of the
+    `fields` member (unlike before, where that field was removed).
+- message::Message has been ported to use xso (!560). This causes several
+  breaking changes:
+  1. the message::Body and message::Subject newtypes have been removed
+     and replaced by bare Strings
+  2. a message::Lang newtype has been introduced for the language of
+     message parts.
+  3. the message::Thread type was converted from a single-element
+     tuple-like struct to a struct with named fields to support the
+     optional `parent` attribute.
+- presence::Presence has been ported to use xso (!477). It also uses the
+  message::Lang newtype since !561.
+- iq::Iq has been ported to use xso (!572). That entails a couple breaking
+  changes:
+  - The IqType type has been removed and loosely replaced by the
+    IqPayload type.
+  - The Iq type is now an enum. Access to `from`, `to` and `id` needs
+    to happen via the provided accessor functions, by `match`-ing the
+    enum variant or by splitting the Iq into its IqHeader and IqPayload
+    using the `split()` method.
+  - The inverse is possible through the `assemble()` methods on
+    IqPayload, IqHeader and Iq, whichever is more convenient.
+- Add support for undocumented `<optional/> in XEP-0198 feature advertisment,
+  for compatibility with servers in the wild.
+
+### Added
+
+- Stream Features (RFC 6120) (!400)
+- Spam Reporting (XEP-0377) (!506)
+- Extensible SASL Profile (XEP-0388)
+- SASL Channel-Binding Type Capability (XEP-0440)
+- Stream Limits Advertisement (XEP-0478)
+- Message Displayed Synchronization (XEP-0490)
+- RFC 6120 stream errors and starttls nonzas
+- XEP-0045 mediated invites
+- Push Notifications (XEP-0357) (!543)
+- JSON Containers (XEP-0335) (!546)
+- Verifying HTTP Requests via XMPP (XEP-0070)
+
+- Add support application-specific error conditions in XEP-0198
+- Keep unsupported vCard elements as `minidom::Element`, so that they get
+  serialized back instead of being dropped. We now also test for the size of
+  these elements (!472).
+- Add Message::extract\_valid\_payload method to warn in case of failure and
+  return simply Option<T> instead of Result<Option<T>> (!497)
+- Add Message::get\_best\_body\_cloned and Message::get\_best\_subject\_cloned
+  to clone automatically when performance is not an issue (!497)
+- Implement Default for Tune
+- Re-export xso::error::FromElementError.
+
+### Fixed
+
+- Fix compatibility to uuid 1.12
+
+## [0.21.0] - 2024-07-25
+
+### Added
+
+- Private XML Storage (XEP-0049), only enough for bookmarks.
+- vcard-temp (XEP-0054), only enough for the PHOTO element.
+- Out of Band Data (XEP-0066), only the annotation part used for file sharing
+  in Conversations.
+- Data Forms Validation (XEP-0122).
+- vCard-Based Avatars (XEP-0153).
+- Jingle Content Thumbnails (XEP-264).
+- Bind 2 (XEP-0386).
+- Fast Authentication Streamlining Tokens (XEP-0484).
+
+- Replace many usages of our custom macros with the new xso crate,
+  which will ultimately allow streaming directly from the rxml XML
+  parser (in a SAX way) into our parsed structs, without going through
+  minidom in the middle.
+- Re-export the jid and minidom modules, not their inner symbols.
+- Use edition 2021, no more use TryFrom/TryInto! \o/
+- Add serde feature, passed to jid crate
+- Update XEP-0084 avatars to 1.1.4, which allows for avatars bigger than
+  64 KiB.
+- Make it easy to convert from bookmarks1 to bookmarks2.
+- Ignore the 'code' attribute on errors, deprecated with XEP-0086 in 2007 but
+  still sent by some legacy clients or servers it seems.
+- Implement flip-page and metadata for XEP-0313 (Message Archive Management).
+- Add support for XEP-0059 (Result Set Management) for XEP-0030 disco#items.
+- When disable-validation is enable, stop validating XEP-0030 rules.
+- Make TryFrom<Element> chainable.
+- Add a Message::extract\_payload() function.
+- Add a PubSubEvent::node\_name() function, to simplify matching on the node
+  name from any of the enum variants.
+- PubSub elements can now be compared for equality.
+- Ignore incorrect FORM\_TYPE fields as per XEP-0068.
+- Allow fixed fields and desc in XEP-0004 (Data Forms).
+- Add constructors for DataForm and Field, to simplify their creation.
+- Make it possible to specify an alternate JID on <gone/> and <redirect/>
+  stanza errors.
+
+### Fixes
+
+- Fix XEP-0257 serialisation
+- Fix stanza error parsing of multiple languages.
+- Fix all typos in the codebase found by codespell.
+
+## [0.20.0] = 2023-08-17
+
+### Changed
+
+- Removed the 'serde' feature. Add it directly by using 'jid'. `jid = {
+  version = "*", features = ["serde"] }`.
+
+### Added
+
+- Message Reactions (XEP-0444)
+
+- Update dependencies
+- muc::user::Item: Added with\_ helpers
+- Correct cargo doc warnings
+- Presence now has constructors for each variant so you don't have to
+  import presence::Type, where Presence::available represents type None (#79)
+- Presence::with\_payload builds a payload into the presence (#79)
+- Message now has constructors for each type ; Message::new still builds a Chat type (#78)
+- Message::with\_body builder method appends a body in a given language to the message (#78)
+- Derive PartialEq on Iq
+- impl MessagePayload for MucUser
+- Add MucUser::with\_statuses and ::with\_items
+
+## Previous versions
 
 Version 0.19.2:
 2022-12-17  Maxime “pep” Buquet <pep@bouah.net>
@@ -196,7 +207,7 @@ Version 0.19.2:
         - New muc::user::Status::ServiceErrorKick variant for the 333 status
           code.
         - Update deprecated chrono code (FixedOffset::{east,west} to
-          {east,west}_opt).
+          {east,west}\_opt).
 
 Version 0.19.1:
 2022-07-13  Emmanuel Gil Peyrot <linkmauve@linkmauve.fr>
@@ -253,7 +264,7 @@ Version 0.18.0:
         - Make public some stuff that should have been public from the very
           beginning.
     * Bugfixes:
-        - Jingle::set_reason() does what it says now (copy/paste error).
+        - Jingle::set\_reason() does what it says now (copy/paste error).
         - Bookmarks’ names are now optional like they should.
 
 Version 0.17.0:
@@ -263,7 +274,7 @@ Version 0.17.0:
         - Use minidom's NSChoice API for Jingle parser
         - Remove NamespaceAwareCompare. Move to minidom
     * Breaking changes:
-        - Prevent generate_serializer macro from adding another layer of Node.
+        - Prevent generate\_serializer macro from adding another layer of Node.
           Fixes some serializers.
         - ecaps2: Use the Error type instead of ()
 
@@ -318,7 +329,7 @@ Version 0.13.1:
         - Fix invalid serialisation of priority in presence.
         - Bump image size to u16 from u8, as per XEP-0084 version 1.1.2.
     * Improvements:
-        - Drop try_from dependency, as std::convert::TryFrom got
+        - Drop try\_from dependency, as std::convert::TryFrom got
           stabilised.
 
 Version 0.13.0:
@@ -332,21 +343,21 @@ Version 0.13.0:
     * Breaking changes:
         - Make 'id' required on iq, as per RFC6120 §8.1.3.
         - Refactor PubSub to have more type-safety.
-        - Treat FORM_TYPE as a special case in data forms, to avoid
+        - Treat FORM\_TYPE as a special case in data forms, to avoid
           duplicating it into a field.
         - Add forgotten i18n to Jingle text element.
     * Improvements:
         - Add various helpers for hash representations.
         - Add helpers constructors for multiple extensions (disco, caps,
-          pubsub, stanza_error).
+          pubsub, stanza\_error).
         - Use Into<String> in more constructors.
         - Internal change on attribute declaration in macros.
-        - Reexport missing try_from::TryInto.
+        - Reexport missing try\_from::TryInto.
 
 Version 0.12.2:
 2019-01-16  Emmanuel Gil Peyrot <linkmauve@linkmauve.fr>
     * Improvements:
-        - Reexport missing util::error::Error and try_from::TryFrom.
+        - Reexport missing util::error::Error and try\_from::TryFrom.
 
 Version 0.12.1:
 2019-01-16  Emmanuel Gil Peyrot <linkmauve@linkmauve.fr>
@@ -446,19 +457,19 @@ Version 0.8.0:
         - Finally implement extension serialisation in disco.
     * Breaking changes:
         - Wrap even more elements into their own type, in jingle,
-          jingle_ft, roster, message.
+          jingle\_ft, roster, message.
         - Split loose enums into multiple structs where it makes sense,
           such as for IBB, StanzaId, Receipts.
         - Split disco query and answer elements into their own struct,
           to enforce more guarantees on both.
     * Improvements:
-        - Use Vec::into_iter() more to avoid references and clones.
-        - Make data_forms propagate a media_element error.
+        - Use Vec::into\_iter() more to avoid references and clones.
+        - Make data\_forms propagate a media\_element error.
         - Document more of disco, roster, chatstates.
         - Use the minidom feature of jid, for IntoAttributeValue.
         - Add a component feature, changing the default namespace to
           jabber:component:accept.
-        - Add support for indicating ranged transfers in jingle_ft.
+        - Add support for indicating ranged transfers in jingle\_ft.
 
 Version 0.7.1:
 2017-07-24  Emmanuel Gil Peyrot <linkmauve@linkmauve.fr>
@@ -479,7 +490,7 @@ Version 0.7.0:
         - Split IqPayload in three to avoid parsing queries as results
           for example.
     * Improvements:
-        - Use TryFrom from the try_from crate, thus removing the
+        - Use TryFrom from the try\_from crate, thus removing the
           dependency on nightly!
         - Always implement From instead of Into, the latter is
           generated anyway.
@@ -531,7 +542,7 @@ Version 0.4.0:
         - Removal of most of the remaining clones, the only ones left
           are due to minidom not exposing a draining iterator over the
           children.
-        - Finish to parse all of the attributes using get_attr!().
+        - Finish to parse all of the attributes using get\_attr!().
         - More attribute checks.
         - Split more parsers into one parser per element.
         - Rely on minidom 0.4.3 to serialise more standard types
@@ -576,7 +587,7 @@ Version 0.2.0:
         - Jingle SOCKS5 Transport, XEP-0260.
     * Incompatible changes:
         - Parsers and serialisers now all implement TryFrom<Element>
-          and Into<Element>, instead of the old parse_* and serialise_*
+          and Into<Element>, instead of the old parse\_* and serialise\_*
           functions.
         - Presence has got an overhaul, it now hosts show, statuses and
           priority in its struct.  The status module has also been
