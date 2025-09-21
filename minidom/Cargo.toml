@@ -26,3 +26,7 @@ rxml = { version = "0.13.1", default-features = false, features = ["compact_str"
 [features]
 default = [ "std" ]
 std = ["rxml/std"]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]

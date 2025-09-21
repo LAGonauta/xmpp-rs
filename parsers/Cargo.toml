@@ -40,4 +40,5 @@ serde = [ "jid/serde" ]
 log = [ "dep:log" ]
 
 [package.metadata.docs.rs]
-rustdoc-args = [ "--sort-modules-by-appearance", "-Zunstable-options" ]
+all-features = true
+rustdoc-args = [ "--cfg", "docsrs", "--sort-modules-by-appearance", "-Zunstable-options" ]
