@@ -1,4 +1,8 @@
 Version NEXT:
+0000-00-00 Jonas Schäfer <jonas@zombofant.net>
+    * Added
+      - xso::from_bytes_with_options and xso::from_reader_with_options to allow
+        passing custom parser configuration.
 
 Version 0.2.0, released 2025-09-17:
 0000-00-00 Jonas Schäfer <jonas@zombofant.net>
