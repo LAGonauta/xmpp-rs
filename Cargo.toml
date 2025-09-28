@@ -20,3 +20,6 @@ xmpp-parsers = { path = "parsers" }
 xmpp = { path = "xmpp" }
 xso = { path = "xso" }
 xso_proc = { path = "xso-proc" }
+rxml = { git = "https://codeberg.org/jssfr/rxml", branch = "feature/comments" }
+rxml_validation = { git = "https://codeberg.org/jssfr/rxml", branch = "feature/comments" }
+rxml_proc = { git = "https://codeberg.org/jssfr/rxml", branch = "feature/comments" }
