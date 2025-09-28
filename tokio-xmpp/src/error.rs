@@ -1,6 +1,6 @@
 use core::{error::Error as StdError, fmt, net::AddrParseError, str::Utf8Error};
 #[cfg(feature = "dns")]
-use hickory_resolver::{proto::ProtoError as DnsProtoError, ResolveError as DnsResolveError};
+use hickory_resolver::{proto::ProtoError as DnsProtoError};
 use sasl::client::MechanismError as SaslMechanismError;
 use std::io;
 
@@ -35,9 +35,6 @@ pub enum Error {
     /// DNS protocol error
     #[cfg(feature = "dns")]
     Dns(DnsProtoError),
-    /// DNS resolution error
-    #[cfg(feature = "dns")]
-    Resolve(DnsResolveError),
     /// DNS label conversion error, no details available from module
     /// `idna`
     #[cfg(feature = "dns")]
@@ -62,8 +59,6 @@ impl fmt::Display for Error {
             Error::Utf8(e) => write!(fmt, "Utf8 error: {}", e),
             #[cfg(feature = "dns")]
             Error::Dns(e) => write!(fmt, "{:?}", e),
-            #[cfg(feature = "dns")]
-            Error::Resolve(e) => write!(fmt, "{:?}", e),
             #[cfg(feature = "dns")]
             Error::Idna => write!(fmt, "IDNA error"),
             Error::Addr(e) => write!(fmt, "Wrong network address: {e}"),
@@ -120,13 +115,6 @@ impl From<Utf8Error> for Error {
 impl From<idna::Errors> for Error {
     fn from(_e: idna::Errors) -> Self {
         Error::Idna
-    }
-}
-
-#[cfg(feature = "dns")]
-impl From<DnsResolveError> for Error {
-    fn from(e: DnsResolveError) -> Error {
-        Error::Resolve(e)
     }
 }
 
