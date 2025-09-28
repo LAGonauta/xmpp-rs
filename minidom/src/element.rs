@@ -118,7 +118,7 @@ pub fn escape(raw: &[u8]) -> Cow<'_, [u8]> {
 /// A struct representing a DOM Element.
 pub struct Element {
     name: String,
-    namespace: String,
+    namespace: RxmlNamespace<'static>,
     /// Namespace declarations
     pub prefixes: Prefixes,
     attributes: BTreeMap<String, String>,
@@ -167,7 +167,7 @@ impl Element {
     ) -> Element {
         Element {
             name,
-            namespace,
+            namespace: namespace.into(),
             prefixes: prefixes.into(),
             attributes,
             children,
@@ -237,7 +237,7 @@ impl Element {
     /// Returns a reference to the namespace of this element.
     #[must_use]
     pub fn ns(&self) -> String {
-        self.namespace.clone()
+        self.namespace.clone().into()
     }
 
     /// Returns a reference to the value of the given attribute, if it exists, else `None`.
@@ -404,8 +404,10 @@ impl Element {
             ));
         }
 
-        let namespace: RxmlNamespace = self.namespace.clone().into();
-        writer.write(Item::ElementHeadStart(&namespace, (*self.name).try_into()?))?;
+        writer.write(Item::ElementHeadStart(
+            self.namespace.clone(),
+            (*self.name).try_into()?,
+        ))?;
 
         for (key, value) in &self.attributes {
             let (prefix, name) = <&rxml::NameStr>::try_from(&**key)
@@ -414,12 +416,12 @@ impl Element {
                 .unwrap();
             let namespace = match prefix {
                 Some(prefix) => match writer.encoder.ns_tracker().lookup_prefix(Some(prefix)) {
-                    Ok(v) => v,
+                    Ok(v) => v.into_static().clone(),
                     Err(rxml::writer::PrefixError::Undeclared) => return Err(Error::InvalidPrefix),
                 },
                 None => RxmlNamespace::NONE,
             };
-            writer.write(Item::Attribute(&namespace, name, value))?;
+            writer.write(Item::Attribute(namespace, name, value))?;
         }
 
         if !self.children.is_empty() {
