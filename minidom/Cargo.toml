@@ -23,6 +23,9 @@ gitlab = { repository = "xmpp-rs/xmpp-rs" }
 [dependencies]
 rxml = { version = "0.13.1", default-features = false, features = ["compact_str"] }
 
+[dev-dependencies]
+rxml = { version = "0.13.1", default-features = false, features = [ "compact_str", "macros" ] }
+
 [features]
 default = [ "std" ]
 std = ["rxml/std"]

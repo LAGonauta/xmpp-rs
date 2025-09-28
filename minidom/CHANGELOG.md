@@ -1,4 +1,11 @@
 Version NEXT:
+  * Breaking:
+    * Add `Element::attr_ns` that requires the attribute namespace in addition
+      to `Element::attr` (which defaults to `rxml::Namespace::none()`. Similar
+      changes on `ElementBuilder` methods.
+      `Element` now uses `AttrMap` to store attributes, and this also implies
+      some more changes in the Element interface such as iterators on
+      attributes.
 
 Version 0.17, released 2025-09-17:
   * Changes
