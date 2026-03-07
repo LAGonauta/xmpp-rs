@@ -1,6 +1,6 @@
 use core::{fmt, net::AddrParseError, str::Utf8Error};
 #[cfg(feature = "dns")]
-use hickory_resolver::{proto::ProtoError as DnsProtoError};
+use hickory_resolver::{proto::ProtoError as DnsProtoError, net::NetError};
 use sasl::client::MechanismError as SaslMechanismError;
 use std::io;
 use thiserror::Error;
@@ -46,6 +46,10 @@ pub enum Error {
     #[cfg(feature = "dns")]
     #[error("{0:?}")]
     Dns(#[from] DnsProtoError),
+    /// DNS connection error
+    #[cfg(feature = "dns")]
+    #[error("{0:?}")]
+    DnsNet(#[from] NetError),
     /// DNS label conversion error, no details available from module
     /// `idna`
     #[cfg(feature = "dns")]
