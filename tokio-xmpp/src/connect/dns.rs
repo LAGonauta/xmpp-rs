@@ -4,6 +4,8 @@ use futures::{future::select_ok, FutureExt};
 #[cfg(feature = "dns")]
 use hickory_resolver::{proto::rr::{IntoName, RData}, TokioResolver};
 #[cfg(feature = "dns")]
+use itertools::Itertools;
+#[cfg(feature = "dns")]
 use log::debug;
 use tokio::net::TcpStream;
 
@@ -136,15 +138,22 @@ impl DnsConfig {
 
         match srv_records {
             Some(lookup) => {
-                // TODO: sort lookup records by priority/weight
-                for record in lookup.answers().iter() {
-                    if let RData::SRV(srv) = record.data() {
-                        debug!("Attempting connection to {srv_domain} {srv}");
-                        if let Ok(stream) =
-                            Self::resolve_no_srv(&srv.target().to_ascii(), srv.port()).await
-                        {
-                            return Ok(stream);
+                // TODO: group lookup records and select by weight
+
+                let records = lookup.answers().iter()
+                    .filter_map(|r| {
+                        match r .data() {
+                            RData::SRV(r) => Some(r.clone()),
+                            _ => None
                         }
+                    })
+                    .sorted_by(|lrs, rhs| Ord::cmp(&lrs.priority(), &rhs.priority()));
+                for srv in records.into_iter() {
+                    debug!("Attempting connection to {srv_domain} {srv}");
+                    if let Ok(stream) =
+                        Self::resolve_no_srv(&srv.target().to_ascii(), srv.port()).await
+                    {
+                        return Ok(stream);
                     }
                 }
                 Err(Error::Disconnected)
