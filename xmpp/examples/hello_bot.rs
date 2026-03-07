@@ -7,9 +7,9 @@
 #[cfg(feature = "rustls-any-backend")]
 use xmpp::tokio_xmpp::rustls;
 use xmpp::{
+    Agent, ClientBuilder, ClientFeature, ClientType, Event, RoomNick,
     jid::BareJid,
     muc::room::{JoinRoomSettings, RoomMessageSettings},
-    Agent, ClientBuilder, ClientFeature, ClientType, Event, RoomNick,
 };
 
 use tokio::signal::ctrl_c;
@@ -21,7 +21,9 @@ use std::str::FromStr;
     feature = "rustls-any-backend",
     not(any(feature = "aws_lc_rs", feature = "ring"))
 ))]
-compile_error!("using rustls (e.g. via the ktls feature) needs an enabled rustls backend feature (either aws_lc_rs or ring).");
+compile_error!(
+    "using rustls (e.g. via the ktls feature) needs an enabled rustls backend feature (either aws_lc_rs or ring)."
+);
 
 #[tokio::main]
 async fn main() -> Result<(), Option<()>> {
@@ -79,12 +81,12 @@ async fn main() -> Result<(), Option<()>> {
         tokio::select! {
             events = client.wait_for_events() => {
                 for event in events {
-                    let _ = handle_events(&mut client, event, &rooms);
+                    handle_events(&mut client, event, &rooms).await
                 }
             },
             _ = ctrl_c() => {
                 log::info!("Disconnecting...");
-                let _ = client.disconnect().await;
+                client.disconnect().await.unwrap();
                 break;
             },
         }
@@ -101,10 +103,8 @@ async fn handle_events(client: &mut Agent, event: Event, rooms: &Vec<BareJid>) {
                 log::info!("Joining room {} from CLI argument…", room);
                 client
                     .join_room(JoinRoomSettings {
-                        room: room.clone(),
-                        nick: None,
-                        password: None,
                         status: Some(("en", "Yet another bot!")),
+                        ..JoinRoomSettings::new(room.clone())
                     })
                     .await;
             }

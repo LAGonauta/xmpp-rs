@@ -12,22 +12,20 @@ use tokio::io;
 use tokio::sync::RwLock;
 
 use crate::{
-    event_loop,
+    Config, Error, Event, RoomNick, event_loop,
     jid::{BareJid, Jid},
     message, muc,
     parsers::disco::DiscoInfoResult,
-    upload, Error, Event, RoomNick,
+    upload,
 };
 use tokio_xmpp::Client as TokioXmppClient;
 #[cfg(feature = "escape-hatch")]
-use tokio_xmpp::{stanzastream::StanzaToken, Stanza};
+use tokio_xmpp::{Stanza, stanzastream::StanzaToken};
 
 pub struct Agent {
     pub(crate) client: TokioXmppClient,
-    pub(crate) default_nick: Arc<RwLock<RoomNick>>,
-    pub(crate) lang: Arc<Vec<String>>,
+    config: Arc<RwLock<Config>>,
     pub(crate) disco: DiscoInfoResult,
-    pub(crate) node: String,
     pub(crate) uploads: Vec<(String, Jid, PathBuf)>,
     pub(crate) awaiting_disco_bookmarks_type: bool,
     // Mapping of room->nick
@@ -37,25 +35,28 @@ pub struct Agent {
 }
 
 impl Agent {
-    pub fn new(
-        client: TokioXmppClient,
-        default_nick: RoomNick,
-        lang: Vec<String>,
-        disco: DiscoInfoResult,
-        node: String,
-    ) -> Agent {
+    pub fn new(client: TokioXmppClient, config: Config, disco: DiscoInfoResult) -> Agent {
         Agent {
             client,
-            default_nick: Arc::new(RwLock::new(default_nick)),
-            lang: Arc::new(lang),
+            config: Arc::new(RwLock::new(config)),
             disco,
-            node,
             uploads: Vec::new(),
             awaiting_disco_bookmarks_type: false,
             rooms_joined: HashMap::new(),
             rooms_joining: HashMap::new(),
             rooms_leaving: HashMap::new(),
         }
+    }
+
+    /// Reset the agent configuration to the provided Config struct
+    // TODO: refresh everything that is affected by this reset?
+    pub async fn set_config(&mut self, config: Config) {
+        let mut c = self.config.write().await;
+        *c = config;
+    }
+
+    pub async fn get_config(&self) -> Config {
+        self.config.read().await.clone()
     }
 
     pub async fn disconnect(self) -> Result<(), Error> {

@@ -7,7 +7,7 @@
 use xso::{AsXml, FromXml};
 
 use crate::data_forms::DataForm;
-use crate::disco::{DiscoInfoQuery, DiscoInfoResult, Feature, Identity};
+use crate::disco::{DiscoInfoQuery, DiscoInfoResult, Identity};
 use crate::hashes::{Algo, Hash};
 use crate::ns;
 use crate::presence::PresencePayload;
@@ -79,8 +79,8 @@ fn compute_items<T, F: Fn(&T) -> Vec<u8>>(things: &[T], encode: F) -> Vec<u8> {
     string
 }
 
-fn compute_features(features: &[Feature]) -> Vec<u8> {
-    compute_items(features, |feature| compute_item(&feature.var))
+fn compute_features(features: &[String]) -> Vec<u8> {
+    compute_items(features, |feature| compute_item(&feature))
 }
 
 fn compute_identities(identities: &[Identity]) -> Vec<u8> {
@@ -97,7 +97,7 @@ fn compute_identities(identities: &[Identity]) -> Vec<u8> {
 fn compute_extensions(extensions: &[DataForm]) -> Vec<u8> {
     compute_items(extensions, |extension| {
         // TODO: maybe handle the error case?
-        let mut bytes = if let Some(ref form_type) = extension.form_type() {
+        let mut bytes = if let Some(form_type) = extension.form_type() {
             form_type.as_bytes().to_vec()
         } else {
             vec![]
@@ -125,8 +125,11 @@ fn compute_extensions(extensions: &[DataForm]) -> Vec<u8> {
 /// [ecaps2](../ecaps2/index.html) instead, see [this
 /// email](https://mail.jabber.org/pipermail/security/2009-July/000812.html).
 pub fn compute_disco(disco: &DiscoInfoResult) -> Vec<u8> {
+    // TODO: Figure out a way to remove the clones here.
+    let features: Vec<_> = disco.features.iter().cloned().collect();
+
     let identities_string = compute_identities(&disco.identities);
-    let features_string = compute_features(&disco.features);
+    let features_string = compute_features(&features);
     let extensions_string = compute_extensions(&disco.extensions);
 
     let mut final_string = vec![];
@@ -194,6 +197,7 @@ mod tests {
     use super::*;
     use crate::caps;
     use minidom::Element;
+    #[cfg(not(feature = "disable-validation"))]
     use xso::error::{Error, FromElementError};
 
     #[cfg(target_pointer_width = "32")]

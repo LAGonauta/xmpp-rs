@@ -5,6 +5,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use crate::{
+    Agent, Event, RoomNick,
     jid::{BareJid, Jid},
     minidom::Element,
     muc::room::{JoinRoomSettings, LeaveRoomSettings},
@@ -12,7 +13,6 @@ use crate::{
         bookmarks2, ns,
         pubsub::{self, pubsub::PubSub},
     },
-    Agent, Event, RoomNick,
 };
 
 use std::str::FromStr;
@@ -50,6 +50,7 @@ pub(crate) async fn handle_event(
                     events.extend(new_events);
                 }
                 ref node if node == ns::BOOKMARKS2 => {
+                    let config = agent.get_config().await;
                     // TODO: Check that our bare JID is the sender.
                     if let [item] = &published[..] {
                         let jid = BareJid::from_str(&item.id.clone().unwrap().0).unwrap();
@@ -60,29 +61,32 @@ pub(crate) async fn handle_event(
                                     if !agent.rooms_joined.contains_key(&jid) {
                                         agent
                                             .join_room(JoinRoomSettings {
-                                                room: jid,
                                                 nick: conference.nick.map(RoomNick::new),
                                                 password: conference.password,
-                                                status: None,
+                                                ..JoinRoomSettings::new(jid)
                                             })
                                             .await;
+                                    } else {
+                                        if config.bookmarks_autojoin {
+                                            // So maybe another client of ours left the room... let's leave it too
+                                            agent.leave_room(LeaveRoomSettings::new(jid)).await;
+                                        }
                                     }
-                                } else {
-                                    // So maybe another client of ours left the room... let's leave it too
-                                    agent.leave_room(LeaveRoomSettings::new(jid)).await;
                                 }
                             }
                             Err(err) => println!("not bookmark: {}", err),
                         }
                     } else if let [item] = &retracted[..] {
-                        let jid = BareJid::from_str(&item.0).unwrap();
+                        if config.bookmarks_autojoin {
+                            let jid = BareJid::from_str(&item.0).unwrap();
 
-                        agent.leave_room(LeaveRoomSettings::new(jid)).await;
+                            agent.leave_room(LeaveRoomSettings::new(jid)).await;
+                        }
                     } else {
                         error!("No published or retracted item in pubsub event!");
                     }
                 }
-                ref node => unimplemented!("node {}", node),
+                ref node => info!("Unhandled PubSub node {}", node),
             }
         }
         Ok(pubsub::Event {
@@ -91,12 +95,12 @@ pub(crate) async fn handle_event(
             ref node if node == ns::BOOKMARKS2 => {
                 warn!("The bookmarks2 PEP node was deleted!");
             }
-            ref node => unimplemented!("node {}", node),
+            ref node => info!("Unhandled PubSub node {}", node),
         },
         Err(e) => {
             error!("Error parsing PubSub event: {}", e);
         }
-        _ => unimplemented!("PubSub event: {:#?}", event),
+        _ => info!("Unhandled PubSub event: {:#?}", event),
     }
     events
 }
@@ -121,6 +125,7 @@ pub(crate) async fn handle_iq_result(
                 events.extend(new_events);
             }
             ref node if node == ns::BOOKMARKS2 => {
+                let config = agent.get_config().await;
                 // Keep track of the new added/removed rooms in the bookmarks2 list.
                 // The rooms we joined which are no longer in the list should be left ASAP.
                 let mut new_room_list: Vec<BareJid> = Vec::new();
@@ -138,16 +143,17 @@ pub(crate) async fn handle_iq_result(
                                 if !agent.rooms_joined.contains_key(&jid) {
                                     agent
                                         .join_room(JoinRoomSettings {
-                                            room: jid,
                                             nick: conference.nick.map(RoomNick::new),
                                             password: conference.password,
-                                            status: None,
+                                            ..JoinRoomSettings::new(jid)
                                         })
                                         .await;
                                 }
                             } else {
-                                // Leave the room that is no longer autojoin
-                                agent.leave_room(LeaveRoomSettings::new(jid)).await;
+                                if config.bookmarks_autojoin {
+                                    // Leave the room that is no longer autojoin
+                                    agent.leave_room(LeaveRoomSettings::new(jid)).await;
+                                }
                             }
                         }
                         Err(err) => {
@@ -156,19 +162,21 @@ pub(crate) async fn handle_iq_result(
                     }
                 }
 
-                // Now we leave the rooms that are no longer in the bookmarks
-                let mut rooms_to_leave: Vec<BareJid> = Vec::new();
-                for (room, _nick) in &agent.rooms_joined {
-                    if !new_room_list.contains(&room) {
-                        rooms_to_leave.push(room.clone());
+                if config.bookmarks_autojoin {
+                    // Now we leave the rooms that are no longer in the bookmarks
+                    let mut rooms_to_leave: Vec<BareJid> = Vec::new();
+                    for (room, _nick) in &agent.rooms_joined {
+                        if !new_room_list.contains(&room) {
+                            rooms_to_leave.push(room.clone());
+                        }
+                    }
+
+                    for room in rooms_to_leave {
+                        agent.leave_room(LeaveRoomSettings::new(room)).await;
                     }
                 }
-
-                for room in rooms_to_leave {
-                    agent.leave_room(LeaveRoomSettings::new(room)).await;
-                }
             }
-            _ => unimplemented!(),
+            ref node => info!("Unhandled PubSub node: {}", node),
         }
     }
     events

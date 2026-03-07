@@ -6,11 +6,11 @@
 
 use futures::StreamExt;
 use tokio_xmpp::{
-    parsers::{disco::DiscoInfoQuery, iq::Iq, roster::Roster},
     Event as TokioXmppEvent, Stanza,
+    parsers::{disco::DiscoInfoQuery, iq::Iq, roster::Roster},
 };
 
-use crate::{iq, message, presence, Agent, Event};
+use crate::{Agent, Event, iq, message, presence};
 
 /// Wait for new events, or Error::Disconnected when stream is closed and will not reconnect.
 pub async fn wait_for_events(agent: &mut Agent) -> Vec<Event> {
@@ -19,8 +19,11 @@ pub async fn wait_for_events(agent: &mut Agent) -> Vec<Event> {
 
         match event {
             TokioXmppEvent::Online { resumed: false, .. } => {
-                let presence =
-                    presence::send::make_initial_presence(&agent.disco, &agent.node).into();
+                let presence = presence::send::make_initial_presence(
+                    &agent.disco,
+                    &agent.get_config().await.website,
+                )
+                .into();
                 let _ = agent.client.send_stanza(presence).await;
                 events.push(Event::Online);
                 // TODO: only send this when the ContactList feature is enabled.

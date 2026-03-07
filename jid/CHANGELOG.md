@@ -1,9 +1,17 @@
-Version NEXT:
+Version 0.12.2, release 2025-02-26:
   * Changes:
+    - Add a `NodeRef::unescape()` method, to implement XEP-0106 escaping.
+
+Version 0.12.1, release 2025-11-02:
+  * Changes:
+    - Make serde deserialization actually validate the `NodePart`, `DomainPart`
+      and `ResourcePart`, it was previously completely unsound, creating these
+      types without validating their invariants.
     - The 'quote' feature now uses `jid::Jid` instead of `::jid::Jid` to
       stop requiring importing the module as a dependency of the project. The
       `jid` module just needs to be made available, for example: `use
       foo::jid;`
+    - Bump minidom to 0.18
 
 Version 0.12.0, release 2025-01-25:
   * Breaking:

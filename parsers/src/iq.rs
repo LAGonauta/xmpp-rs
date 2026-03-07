@@ -25,7 +25,7 @@ pub struct IqHeader {
     /// The sender JID.
     pub from: Option<Jid>,
 
-    /// The reciepient JID.
+    /// The recipient JID.
     pub to: Option<Jid>,
 
     /// The stanza's ID.
@@ -399,8 +399,8 @@ mod tests {
     #[test]
     fn test_size() {
         assert_size!(IqHeader, 88);
-        assert_size!(IqPayload, 216);
-        assert_size!(Iq, 424);
+        assert_size!(IqPayload, 208);
+        assert_size!(Iq, 408);
     }
 
     #[test]

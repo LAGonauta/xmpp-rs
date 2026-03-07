@@ -4,12 +4,12 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+use crate::ns;
+use alloc::borrow::Cow;
+use alloc::collections::BTreeMap;
+use core::borrow::Borrow;
 use core::fmt;
 use core::ops::{Deref, DerefMut};
-use std::borrow::{Borrow, Cow};
-
-use crate::ns;
-use alloc::collections::BTreeMap;
 use jid::Jid;
 use minidom::Element;
 use xso::{
@@ -71,7 +71,7 @@ impl DerefMut for Lang {
 }
 
 impl fmt::Display for Lang {
-    fn fmt<'f>(&self, f: &'f mut fmt::Formatter) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         fmt::Display::fmt(&self.0, f)
     }
 }
@@ -494,7 +494,7 @@ mod tests {
         #[cfg(not(feature = "component"))]
         let elem: Element = "<message xmlns='jabber:client' to='coucou@example.org' type='chat'><body xml:lang='de'>Hallo Welt!</body><body xml:lang='fr'>Salut le monde !</body><body>Hello world!</body></message>".parse().unwrap();
         #[cfg(feature = "component")]
-        let elem: Element = "<message xmlns='jabber:component:accept' to='coucou@example.org' type='chat'><body>Hello world!</body></message>".parse().unwrap();
+        let elem: Element = "<message xmlns='jabber:component:accept' to='coucou@example.org' type='chat'><body xml:lang='de'>Hallo Welt!</body><body xml:lang='fr'>Salut le monde !</body><body>Hello world!</body></message>".parse().unwrap();
         let message = Message::try_from(elem).unwrap();
 
         // Tests basic feature.

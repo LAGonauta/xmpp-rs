@@ -22,7 +22,16 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #![warn(missing_docs)]
-#![cfg_attr(docsrs, feature(doc_auto_cfg))]
+#![deny(
+    non_camel_case_types,
+    non_snake_case,
+    unsafe_code,
+    unused_variables,
+    unused_mut,
+    dead_code
+)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
+#![cfg_attr(docsrs, doc(auto_cfg))]
 
 extern crate alloc;
 
@@ -304,6 +313,12 @@ pub mod fast;
 
 /// XEP-0490: Message Displayed Synchronization
 pub mod message_displayed;
+
+/// XEP-0494: Client Access Management
+pub mod cam;
+
+/// XEP-0507: Jingle Content Category
+pub mod jingle_content;
 
 #[cfg(test)]
 mod tests {

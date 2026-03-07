@@ -46,7 +46,8 @@
 //! - `escape-hatch`: Allow access to low-level API to bypass shortcomings of the current API.
 
 #![deny(bare_trait_objects)]
-#![cfg_attr(docsrs, feature(doc_auto_cfg))]
+#![cfg_attr(docsrs, feature(doc_cfg))]
+#![cfg_attr(docsrs, doc(auto_cfg))]
 
 extern crate alloc;
 
@@ -64,6 +65,7 @@ use parsers::message::Id as MessageId;
 
 pub mod agent;
 pub mod builder;
+pub mod config;
 pub mod delay;
 pub mod disco;
 pub mod event;
@@ -77,7 +79,8 @@ pub mod pubsub;
 pub mod upload;
 
 pub use agent::Agent;
-pub use builder::{ClientBuilder, ClientType};
+pub use builder::ClientBuilder;
+pub use config::{ClientType, Config};
 pub use event::Event;
 pub use feature::ClientFeature;
 

@@ -5,12 +5,12 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 use crate::{
-    disco,
+    Agent, Event, RoomNick, disco,
     jid::Jid,
     minidom::Element,
     muc::room::JoinRoomSettings,
     parsers::{disco::DiscoInfoResult, ns, private::Query as PrivateXMLQuery, roster::Roster},
-    pubsub, upload, Agent, Event, RoomNick,
+    pubsub, upload,
 };
 
 pub async fn handle_iq_result(
@@ -41,16 +41,15 @@ pub async fn handle_iq_result(
                     let (jid, room) = conf.into_bookmarks2();
                     agent
                         .join_room(JoinRoomSettings {
-                            room: jid,
                             nick: room.nick.map(RoomNick::new),
                             password: room.password,
-                            status: None,
+                            ..JoinRoomSettings::new(jid)
                         })
                         .await;
                 }
             }
             Err(e) => {
-                panic!("Wrong XEP-0048 v1.0 Bookmark format: {}", e);
+                info!("Wrong XEP-0048 v1.0 Bookmark format: {}", e);
             }
         }
     } else if payload.is("query", ns::DISCO_INFO) {
@@ -59,7 +58,7 @@ pub async fn handle_iq_result(
                 disco::handle_disco_info_result(agent, disco, from).await;
             }
             Err(e) => match e {
-                _ => panic!("Wrong disco#info format: {}", e),
+                _ => info!("Wrong disco#info format: {}", e),
             },
         }
     }

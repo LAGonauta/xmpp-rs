@@ -9,8 +9,8 @@ use core::str::FromStr;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-use crate::{domain_check, node_check, resource_check};
 use crate::{BareJid, Error, Jid};
+use crate::{domain_check, node_check, resource_check};
 
 macro_rules! def_part_parse_doc {
     ($name:ident, $other:ident, $more:expr) => {
@@ -42,6 +42,45 @@ macro_rules! def_part_into_inner_doc {
             $more,
         )
     };
+}
+
+#[cfg(feature = "serde")]
+#[derive(Deserialize)]
+struct NodeDeserializer<'a>(Cow<'a, str>);
+
+#[cfg(feature = "serde")]
+impl TryFrom<NodeDeserializer<'_>> for NodePart {
+    type Error = Error;
+
+    fn try_from(deserializer: NodeDeserializer) -> Result<NodePart, Self::Error> {
+        Ok(NodePart::new(&deserializer.0)?.into_owned())
+    }
+}
+
+#[cfg(feature = "serde")]
+#[derive(Deserialize)]
+struct DomainDeserializer<'a>(Cow<'a, str>);
+
+#[cfg(feature = "serde")]
+impl TryFrom<DomainDeserializer<'_>> for DomainPart {
+    type Error = Error;
+
+    fn try_from(deserializer: DomainDeserializer) -> Result<DomainPart, Self::Error> {
+        Ok(DomainPart::new(&deserializer.0)?.into_owned())
+    }
+}
+
+#[cfg(feature = "serde")]
+#[derive(Deserialize)]
+struct ResourceDeserializer<'a>(Cow<'a, str>);
+
+#[cfg(feature = "serde")]
+impl TryFrom<ResourceDeserializer<'_>> for ResourcePart {
+    type Error = Error;
+
+    fn try_from(deserializer: ResourceDeserializer) -> Result<ResourcePart, Self::Error> {
+        Ok(ResourcePart::new(&deserializer.0)?.into_owned())
+    }
 }
 
 macro_rules! def_part_types {
@@ -203,6 +242,7 @@ def_part_types! {
     ///
     /// The corresponding slice type is [`NodeRef`].
     #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+    #[cfg_attr(feature = "serde", serde(try_from = "NodeDeserializer"))]
     pub struct NodePart(String) use node_check();
 
     /// `str`-like type which conforms to the requirements of [`NodePart`].
@@ -217,6 +257,7 @@ def_part_types! {
     /// (optional) `/` in any [`Jid`][crate::Jid], whether
     /// [`BareJid`][crate::BareJid] or [`FullJid`][crate::FullJid].
     #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+    #[cfg_attr(feature = "serde", serde(try_from = "DomainDeserializer"))]
     pub struct DomainPart(String) use domain_check();
 
     /// `str`-like type which conforms to the requirements of [`DomainPart`].
@@ -230,6 +271,7 @@ def_part_types! {
     /// The [`ResourcePart`] is the optional part after the `/` in a
     /// [`Jid`][crate::Jid]. It is mandatory in [`FullJid`][crate::FullJid].
     #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+    #[cfg_attr(feature = "serde", serde(try_from = "ResourceDeserializer"))]
     pub struct ResourcePart(String) use resource_check();
 
     /// `str`-like type which conforms to the requirements of
@@ -278,6 +320,54 @@ impl NodeRef {
     pub fn with_domain(&self, domain: &DomainRef) -> BareJid {
         BareJid::from_parts(Some(self), domain)
     }
+
+    /// Implements XEP-0106 unescape algorithm.
+    pub fn unescape(&self) -> Result<Cow<'_, str>, Error> {
+        fn hex_to_char(bytes: [u8; 2]) -> Result<char, ()> {
+            Ok(match &[bytes[0], bytes[1]] {
+                b"20" => ' ',
+                b"22" => '"',
+                b"26" => '&',
+                b"27" => '\'',
+                b"2f" => '/',
+                b"3a" => ':',
+                b"3c" => '<',
+                b"3e" => '>',
+                b"40" => '@',
+                b"5c" => '\\',
+                _ => return Err(()),
+            })
+        }
+
+        let bytes = self.0.as_bytes();
+        let mut iter = memchr::memchr_iter(b'\\', bytes).peekable();
+
+        // Fast path in case there is no character to unescape.
+        if iter.peek().is_none() {
+            return Ok(Cow::Borrowed(self));
+        }
+
+        let mut buf = String::with_capacity(bytes.len());
+        let mut valid_up_to = 0;
+        for index in iter {
+            buf.push_str(&self.0[valid_up_to..index]);
+            match hex_to_char([bytes[index + 1], bytes[index + 2]]) {
+                Ok(char) => {
+                    buf.push(char);
+                    valid_up_to = index + 3;
+                }
+                // If the escape code wasn’t valid, we want to copy it as is.
+                Err(()) => valid_up_to = index,
+            }
+        }
+        buf.push_str(&self.0[valid_up_to..]);
+
+        if buf.starts_with(' ') || buf.ends_with(' ') {
+            return Err(Error::NodePrep);
+        }
+
+        Ok(Cow::Owned(buf))
+    }
 }
 
 #[cfg(test)]
@@ -291,5 +381,186 @@ mod tests {
         let n3 = NodePart::new("foo").unwrap();
         assert_eq!(n1, n3);
         assert_ne!(n1, n2);
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn nodepart_serde() {
+        serde_test::assert_de_tokens(
+            &NodePart(String::from("test")),
+            &[
+                serde_test::Token::TupleStruct {
+                    name: "NodePart",
+                    len: 1,
+                },
+                serde_test::Token::BorrowedStr("test"),
+                serde_test::Token::TupleStructEnd,
+            ],
+        );
+
+        serde_test::assert_de_tokens(
+            &NodePart(String::from("test")),
+            &[
+                serde_test::Token::TupleStruct {
+                    name: "NodePart",
+                    len: 1,
+                },
+                serde_test::Token::String("test"),
+                serde_test::Token::TupleStructEnd,
+            ],
+        );
+
+        serde_test::assert_de_tokens_error::<NodePart>(
+            &[
+                serde_test::Token::TupleStruct {
+                    name: "NodePart",
+                    len: 1,
+                },
+                serde_test::Token::BorrowedStr("invalid@domain"),
+                serde_test::Token::TupleStructEnd,
+            ],
+            "localpart doesn’t pass nodeprep validation",
+        );
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn domainpart_serde() {
+        serde_test::assert_de_tokens(
+            &DomainPart(String::from("[::1]")),
+            &[
+                serde_test::Token::TupleStruct {
+                    name: "DomainPart",
+                    len: 1,
+                },
+                serde_test::Token::BorrowedStr("[::1]"),
+                serde_test::Token::TupleStructEnd,
+            ],
+        );
+
+        serde_test::assert_de_tokens(
+            &DomainPart(String::from("[::1]")),
+            &[
+                serde_test::Token::TupleStruct {
+                    name: "DomainPart",
+                    len: 1,
+                },
+                serde_test::Token::String("[::1]"),
+                serde_test::Token::TupleStructEnd,
+            ],
+        );
+
+        serde_test::assert_de_tokens(
+            &DomainPart(String::from("domain.example")),
+            &[
+                serde_test::Token::TupleStruct {
+                    name: "DomainPart",
+                    len: 1,
+                },
+                serde_test::Token::BorrowedStr("domain.example"),
+                serde_test::Token::TupleStructEnd,
+            ],
+        );
+
+        serde_test::assert_de_tokens_error::<DomainPart>(
+            &[
+                serde_test::Token::TupleStruct {
+                    name: "DomainPart",
+                    len: 1,
+                },
+                serde_test::Token::BorrowedStr("invalid@domain"),
+                serde_test::Token::TupleStructEnd,
+            ],
+            "domain doesn’t pass idna validation",
+        );
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn resourcepart_serde() {
+        serde_test::assert_de_tokens(
+            &ResourcePart(String::from("test")),
+            &[
+                serde_test::Token::TupleStruct {
+                    name: "ResourcePart",
+                    len: 1,
+                },
+                serde_test::Token::BorrowedStr("test"),
+                serde_test::Token::TupleStructEnd,
+            ],
+        );
+
+        serde_test::assert_de_tokens(
+            &ResourcePart(String::from("test")),
+            &[
+                serde_test::Token::TupleStruct {
+                    name: "ResourcePart",
+                    len: 1,
+                },
+                serde_test::Token::String("test"),
+                serde_test::Token::TupleStructEnd,
+            ],
+        );
+
+        serde_test::assert_de_tokens_error::<ResourcePart>(
+            &[
+                serde_test::Token::TupleStruct {
+                    name: "ResourcePart",
+                    len: 1,
+                },
+                serde_test::Token::BorrowedStr("🤖"),
+                serde_test::Token::TupleStructEnd,
+            ],
+            "resource doesn’t pass resourceprep validation",
+        );
+    }
+
+    #[test]
+    fn unescape() {
+        let node = NodePart::new("foo\\40bar").unwrap();
+        assert_eq!(node.unescape().unwrap(), "foo@bar");
+
+        let node = NodePart::new("\\22\\26\\27\\2f\\20\\3a\\3c\\3e\\40\\5c").unwrap();
+        assert_eq!(node.unescape().unwrap(), "\"&'/ :<>@\\");
+
+        let node = NodePart::new("\\20foo").unwrap();
+        node.unescape().unwrap_err();
+
+        let node = NodePart::new("foo\\20").unwrap();
+        node.unescape().unwrap_err();
+
+        let jid = BareJid::new("tréville\\40musketeers.lit@smtp.gascon.fr").unwrap();
+        let node = jid.node().unwrap();
+        assert_eq!(node.unescape().unwrap(), "tréville@musketeers.lit");
+
+        // Those come from section 5.1 from the XEP.
+        let data = [
+            ("space cadet@example.com", "space\\20cadet@example.com"),
+            (
+                "call me \"ishmael\"@example.com",
+                "call\\20me\\20\\22ishmael\\22@example.com",
+            ),
+            ("at&t guy@example.com", "at\\26t\\20guy@example.com"),
+            ("d'artagnan@example.com", "d\\27artagnan@example.com"),
+            ("/.fanboy@example.com", "\\2f.fanboy@example.com"),
+            ("::foo::@example.com", "\\3a\\3afoo\\3a\\3a@example.com"),
+            ("<foo>@example.com", "\\3cfoo\\3e@example.com"),
+            ("user@host@example.com", "user\\40host@example.com"),
+            ("c:\\net@example.com", "c\\3a\\net@example.com"),
+            ("c:\\\\net@example.com", "c\\3a\\\\net@example.com"),
+            (
+                "c:\\cool stuff@example.com",
+                "c\\3a\\cool\\20stuff@example.com",
+            ),
+            ("c:\\5commas@example.com", "c\\3a\\5c5commas@example.com"),
+        ];
+        for (unescaped, escaped) in data {
+            let jid = BareJid::new(escaped).unwrap();
+            let node = jid.node().unwrap();
+            assert_eq!(
+                alloc::format!("{}@example.com", node.unescape().unwrap()),
+                unescaped
+            );
+        }
     }
 }

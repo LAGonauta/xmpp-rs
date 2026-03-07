@@ -9,7 +9,7 @@ use tokio_xmpp::{
     parsers::{confirm::Confirm, message::Message, message_correct::Replace, muc::user::MucUser},
 };
 
-use crate::{delay::StanzaTimeInfo, Agent, Event, RoomNick};
+use crate::{Agent, Event, RoomNick, delay::StanzaTimeInfo};
 
 pub async fn handle_message_chat(
     agent: &mut Agent,
@@ -18,7 +18,8 @@ pub async fn handle_message_chat(
     message: &mut Message,
     time_info: StanzaTimeInfo,
 ) {
-    let langs: Vec<&str> = agent.lang.iter().map(String::as_str).collect();
+    let config = agent.get_config().await;
+    let langs: Vec<&str> = config.lang.iter().map(String::as_str).collect();
 
     let confirm = message.extract_valid_payload::<Confirm>();
     let is_muc_pm = message.extract_valid_payload::<MucUser>().is_some();
@@ -33,9 +34,8 @@ pub async fn handle_message_chat(
         return;
     }
 
-    // For other events, a message body is required, so stop here if there isn't one
     let Some((_lang, body)) = message.get_best_body_cloned(langs) else {
-        debug!("Received normal/chat message without body:\n{:#?}", message);
+        // We're not handling stuff without a body yet, skip.
         return;
     };
 
@@ -43,7 +43,9 @@ pub async fn handle_message_chat(
 
     if is_muc_pm {
         if from.resource().is_none() {
-            warn!("Received malformed MessageType::Chat in muc#user namespace from a bare JID:\n{:#?}", message);
+            warn!(
+                "Received malformed MessageType::Chat in muc#user namespace from a bare JID:\n{message:#?}"
+            );
         } else {
             let full_from = from.clone().try_into_full().unwrap();
 

@@ -78,6 +78,8 @@ pub const XHTML: &str = "http://www.w3.org/1999/xhtml";
 
 /// XEP-0077: In-Band Registration
 pub const REGISTER: &str = "jabber:iq:register";
+/// XEP-0077: In-Band Registration
+pub const REGISTER_FEATURE: &str = "http://jabber.org/features/iq-register";
 
 /// XEP-0084: User Avatar
 pub const AVATAR_DATA: &str = "urn:xmpp:avatar:data";
@@ -307,6 +309,12 @@ pub const FAST: &str = "urn:xmpp:fast:0";
 
 /// XEP-0490: Message Displayed Synchronization
 pub const MDS: &str = "urn:xmpp:mds:displayed:0";
+
+/// XEP-0494: Client Access Management
+pub const CAM: &str = "urn:xmpp:cam:0";
+
+/// XEP-0507: Jingle Content Category
+pub const JINGLE_CONTENT: &str = "urn:xmpp:jingle:apps:category:0";
 
 /// Alias for the main namespace of the stream, that is "jabber:client" when
 /// the component feature isn’t enabled.

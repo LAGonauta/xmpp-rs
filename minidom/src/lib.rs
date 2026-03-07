@@ -9,7 +9,8 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #![deny(missing_docs)]
-#![cfg_attr(docsrs, feature(doc_auto_cfg))]
+#![cfg_attr(docsrs, feature(doc_cfg))]
+#![cfg_attr(docsrs, doc(auto_cfg))]
 
 //! A minimal DOM crate built on top of rxml, targeting exclusively the subset of XML useful
 //! for XMPP.
@@ -94,3 +95,4 @@ pub use element::{Children, ChildrenMut, Element, ElementBuilder};
 pub use error::{Error, Result};
 pub use namespaces::NSChoice;
 pub use node::Node;
+pub use rxml;

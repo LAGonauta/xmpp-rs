@@ -1,6 +1,6 @@
 [package]
 name = "tokio-xmpp"
-version = "4.0.0"
+version = "5.0.0"
 authors = ["Astro <astro@spaceboyz.net>", "Emmanuel Gil Peyrot <linkmauve@linkmauve.fr>", "pep <pep+code@bouah.net>", "O01eg <o01eg@yandex.ru>", "SonnyX <randy@vonderweide.nl>", "Paul Fariello <paul@fariello.eu>"]
 description = "Asynchronous XMPP for Rust with tokio"
 license = "MPL-2.0"
@@ -19,14 +19,15 @@ tokio = { version = "1", features = ["net", "rt", "rt-multi-thread", "macros", "
 tokio-stream = { version = "0.1", features = ["sync"] }
 webpki-roots = { version = "1", optional = true }
 rustls-native-certs = { version = "0.8", optional = true }
-rxml = { version = "0.13.1", features = ["compact_str"] }
+rxml = { version = "0.14.0", features = ["compact_str", "tokio"] }
 rand = "0.9"
 syntect = { version = "5", optional = true }
 pin-project-lite = { version = "0.2" }
+thiserror = "2.0"
 # same repository dependencies
 sasl = { version = "0.5", path = "../sasl" }
-xmpp-parsers = { version = "0.21", path = "../parsers", features = [ "log" ] }
-xso = { version = "0.2", path = "../xso" }
+xmpp-parsers = { version = "0.22", path = "../parsers", features = [ "log" ] }
+xso = { version = "0.3", path = "../xso" }
 
 # these are only needed for starttls ServerConnector support
 hickory-resolver = { git = "https://github.com/hickory-dns/hickory-dns.git", rev = "81af745595def7b6fe147faa7646c478812baaeb", optional = true}
@@ -88,6 +89,8 @@ serde = [ "xmpp-parsers/serde" ]
 # Required by starttls, and used by insecure-tcp by default
 dns = [ "hickory-resolver", "idna" ]
 component = ["xmpp-parsers/component", "insecure-tcp"]
+
+disable-validation = ["xmpp-parsers/disable-validation"]
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(xmpprs_doc_build)'] }

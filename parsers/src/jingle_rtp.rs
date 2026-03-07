@@ -11,25 +11,57 @@ use crate::jingle_rtp_hdrext::RtpHdrext;
 use crate::jingle_ssma::{Group, Source};
 use crate::ns;
 
-/// Specifies the ability to multiplex RTP Data and Control Packets on a single port as
-/// described in RFC 5761.
+generate_attribute!(
+    /// Value for the SDP "bwtype" parameter as listed in the IANA Session Description Protocol
+    /// Parameters Registry: <https://www.iana.org/assignments/sdp-parameters/sdp-parameters.xhtml>
+    ///
+    /// See RFC8859.
+    BwType, "type", {
+        /// Not impacted.
+        Ct => "CT",
+
+        /// For media-level usage, the aggregate of individual bandwidth values is considered.
+        As => "AS",
+
+        /// Session-level usage represents session aggregate, and media-level usage indicates SUM
+        /// of the individual values while multiplexing.
+        Rs => "RS",
+
+        /// Session-level usage represents session aggregate, and media-level usage indicates SUM
+        /// of the individual values while multiplexing.
+        Rr => "RR",
+
+        /// Transport Independent Application Specific Maximum (TIAS) bandwidth modifier that does
+        /// not include transport overhead.
+        Tias => "TIAS",
+    }
+);
+
+/// Allowable or preferred bandwidth for use by this application type.
 #[derive(FromXml, AsXml, PartialEq, Debug, Clone)]
-#[xml(namespace = ns::JINGLE_RTP, name = "rtcp-mux")]
-pub struct RtcpMux;
+#[xml(namespace = ns::JINGLE_RTP, name = "description")]
+pub struct Bandwidth {
+    /// Value for the SDP "bwtype" parameter as listed in the IANA Session Description Protocol
+    /// Parameters Registry: <https://www.iana.org/assignments/sdp-parameters/sdp-parameters.xhtml>
+    #[xml(attribute)]
+    type_: BwType,
+
+    #[xml(text)]
+    value: u32,
+}
 
 /// Wrapper element describing an RTP session.
 #[derive(FromXml, AsXml, PartialEq, Debug, Clone)]
 #[xml(namespace = ns::JINGLE_RTP, name = "description")]
 pub struct Description {
-    /// Namespace of the encryption scheme used.
+    /// Specifies the media type, such as "audio" or "video", where the media type SHOULD be as
+    /// registered at IANA MIME Media Types Registry.
     #[xml(attribute)]
     pub media: String,
 
-    /// User-friendly name for the encryption scheme, should be `None` for OTR,
-    /// legacy OpenPGP and OX.
-    // XXX: is this a String or an u32?!  Refer to RFC 3550.
+    /// 32-bit synchronization source for this media stream, as defined in RFC 3550.
     #[xml(attribute(default))]
-    pub ssrc: Option<String>,
+    pub ssrc: Option<u32>,
 
     /// List of encodings that can be used for this RTP stream.
     #[xml(child(n = ..))]
@@ -37,8 +69,8 @@ pub struct Description {
 
     /// Specifies the ability to multiplex RTP Data and Control Packets on a single port as
     /// described in RFC 5761.
-    #[xml(child(default))]
-    pub rtcp_mux: Option<RtcpMux>,
+    #[xml(flag(name = "rtcp-mux"))]
+    pub rtcp_mux: bool,
 
     /// List of ssrc-group.
     #[xml(child(n = ..))]
@@ -51,7 +83,11 @@ pub struct Description {
     /// List of header extensions.
     #[xml(child(n = ..))]
     pub hdrexts: Vec<RtpHdrext>,
-    // TODO: Add support for <encryption/> and <bandwidth/>.
+
+    /// Allowable or preferred bandwidth for use by this application type.
+    #[xml(child(default))]
+    pub bandwidth: Option<Bandwidth>,
+    // TODO: Add support for <encryption/>.
 }
 
 impl Description {
@@ -61,10 +97,11 @@ impl Description {
             media,
             ssrc: None,
             payload_types: Vec::new(),
-            rtcp_mux: None,
+            rtcp_mux: false,
             ssrc_groups: Vec::new(),
             ssrcs: Vec::new(),
             hdrexts: Vec::new(),
+            bandwidth: None,
         }
     }
 }
@@ -169,7 +206,9 @@ mod tests {
     #[cfg(target_pointer_width = "32")]
     #[test]
     fn test_size() {
-        assert_size!(Description, 76);
+        assert_size!(BwType, 1);
+        assert_size!(Bandwidth, 8);
+        assert_size!(Description, 80);
         assert_size!(Channels, 1);
         assert_size!(PayloadType, 64);
         assert_size!(Parameter, 24);
@@ -178,7 +217,9 @@ mod tests {
     #[cfg(target_pointer_width = "64")]
     #[test]
     fn test_size() {
-        assert_size!(Description, 152);
+        assert_size!(BwType, 1);
+        assert_size!(Bandwidth, 8);
+        assert_size!(Description, 144);
         assert_size!(Channels, 1);
         assert_size!(PayloadType, 104);
         assert_size!(Parameter, 48);
@@ -209,11 +250,13 @@ mod tests {
     <payload-type xmlns='urn:xmpp:jingle:apps:rtp:1' clockrate='8000' id='102' name='telephone-event'>
         <parameter xmlns='urn:xmpp:jingle:apps:rtp:1' name='events' value='0-15'/>
     </payload-type>
+    <rtcp-mux/>
 </description>"
                 .parse()
                 .unwrap();
         let desc = Description::try_from(elem).unwrap();
         assert_eq!(desc.media, "audio");
         assert_eq!(desc.ssrc, None);
+        assert_eq!(desc.rtcp_mux, true);
     }
 }

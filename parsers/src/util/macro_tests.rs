@@ -4,15 +4,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-#![deny(
-    non_camel_case_types,
-    non_snake_case,
-    unsafe_code,
-    unused_variables,
-    unused_mut,
-    dead_code
-)]
-
 mod helpers {
     // we isolate the helpers into a module, because we do not want to have
     // them in scope below.
@@ -46,9 +37,10 @@ mod helpers {
 
 use self::helpers::{parse_str, roundtrip_full};
 
+use xso::exports::rxml;
 use xso::{AsXml, FromXml, PrintRawXml};
 
-// these are adverserial local names in order to trigger any issues with
+// these are adversarial local names in order to trigger any issues with
 // unqualified names in the macro expansions.
 #[allow(dead_code, non_snake_case)]
 fn Err() {}
@@ -1790,9 +1782,9 @@ fn element_catch_one_and_many_parse_in_order() {
         "<parent xmlns='urn:example:ns1'><child num='0'/><child num='1'/></parent>",
     ) {
         Ok(ElementCatchOneAndMany { child, children }) => {
-            assert_eq!(child.attr("num"), Some("0"));
+            assert_eq!(child.attr(rxml::xml_ncname!("num")), Some("0"));
             assert_eq!(children.len(), 1);
-            assert_eq!(children[0].attr("num"), Some("1"));
+            assert_eq!(children[0].attr(rxml::xml_ncname!("num")), Some("1"));
         }
         other => panic!("unexpected result: {:?}", other),
     }

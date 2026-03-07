@@ -1,6 +1,6 @@
 [package]
 name = "minidom"
-version = "0.17.0"
+version = "0.18.0"
 authors = [
   "lumi <lumi@pew.im>",
   "Emmanuel Gil Peyrot <linkmauve@linkmauve.fr>",
@@ -21,8 +21,8 @@ edition = "2021"
 gitlab = { repository = "xmpp-rs/xmpp-rs" }
 
 [dependencies]
-rxml = { version = "0.13.1", default-features = false, features = ["compact_str"] }
+rxml = { version = "0.14.0", default-features = false, features = [ "std", "compact_str" ] }
+thiserror = "2.0"
 
-[features]
-default = [ "std" ]
-std = ["rxml/std"]
+[dev-dependencies]
+rxml = { version = "0.14.0", default-features = false, features = [ "std", "compact_str", "macros" ] }

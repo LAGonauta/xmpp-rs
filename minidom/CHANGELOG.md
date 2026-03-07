@@ -1,4 +1,21 @@
 Version NEXT:
+    * Changes
+        - Fix some Clippy warnings
+    * Fix
+        - Bump rxml version from 0.13.1 to 0.13.3. We needed a feature of .3.
+
+Version 0.18, released 2025-10-28:
+  * Breaking:
+    * Remove 'std' feature for now because it makes build fail on
+      no-default-features.
+    * Add `Element::attr_ns` that requires the attribute namespace in addition
+      to `Element::attr` (which defaults to `rxml::Namespace::none()`. Similar
+      changes on `ElementBuilder` methods.
+      `Element` now uses `AttrMap` to store attributes, and this also implies
+      some more changes in the Element interface such as iterators on
+      attributes.
+  * Changes
+    * Use thiserror for the error type. (!616)
 
 Version 0.17, released 2025-09-17:
   * Changes
@@ -52,12 +69,12 @@ Version 0.12.1, released 2021-01-13, yanked:
 
 Version 0.12, released 2020-02-15:
   * Breaking
-    * `Element.write_to` doesn't prepand xml prelude anymore. Use `write_to_decl` when necessary.
+    * `Element.write_to` doesn't prepend xml prelude anymore. Use `write_to_decl` when necessary.
     * PartialEq implementation for Element and Node have been changed to
       ensure namespaces match even if the objects are not structurally
       equivalent in Rust.
   * Changes
-    * Explicitely focus on XMPP. Some features will eventually be removed from
+    * Explicitly focus on XMPP. Some features will eventually be removed from
       the project to comply with this.
     * Update edition to 2018
     * Add NSChoice enum to allow comparing NSs differently
