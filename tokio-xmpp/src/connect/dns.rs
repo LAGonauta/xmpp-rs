@@ -2,7 +2,10 @@ use core::{fmt, net::SocketAddr};
 #[cfg(feature = "dns")]
 use futures::{future::select_ok, FutureExt};
 #[cfg(feature = "dns")]
-use hickory_resolver::{proto::rr::{IntoName, RData}, TokioResolver};
+use hickory_resolver::{
+    proto::rr::{IntoName, RData},
+    TokioResolver,
+};
 #[cfg(feature = "dns")]
 use itertools::Itertools;
 #[cfg(feature = "dns")]
@@ -130,8 +133,7 @@ impl DnsConfig {
             return Ok(TcpStream::connect(&SocketAddr::new(ip, fallback_port)).await?);
         }
 
-        let resolver = TokioResolver::builder_tokio()?
-            .build()?;
+        let resolver = TokioResolver::builder_tokio()?.build()?;
 
         let srv_domain = format!("{}.{}.", srv, ascii_domain).into_name()?;
         let srv_records = resolver.srv_lookup(srv_domain.clone()).await.ok();
@@ -140,18 +142,17 @@ impl DnsConfig {
             Some(lookup) => {
                 // TODO: group lookup records and select by weight
 
-                let records = lookup.answers().iter()
-                    .filter_map(|r| {
-                        match r .data() {
-                            RData::SRV(r) => Some(r.clone()),
-                            _ => None
-                        }
+                let records = lookup
+                    .answers()
+                    .iter()
+                    .filter_map(|r| match &r.data {
+                        RData::SRV(r) => Some(r.clone()),
+                        _ => None,
                     })
-                    .sorted_by(|lrs, rhs| Ord::cmp(&lrs.priority(), &rhs.priority()));
+                    .sorted_by(|lrs, rhs| Ord::cmp(&lrs.priority, &rhs.priority));
                 for srv in records.into_iter() {
                     debug!("Attempting connection to {srv_domain} {srv}");
-                    if let Ok(stream) =
-                        Self::resolve_no_srv(&srv.target().to_ascii(), srv.port()).await
+                    if let Ok(stream) = Self::resolve_no_srv(&srv.target.to_ascii(), srv.port).await
                     {
                         return Ok(stream);
                     }
@@ -174,8 +175,7 @@ impl DnsConfig {
             return Ok(TcpStream::connect(&SocketAddr::new(ip, port)).await?);
         }
 
-        let resolver = TokioResolver::builder_tokio()?
-            .build()?;
+        let resolver = TokioResolver::builder_tokio()?.build()?;
 
         let ips = resolver.lookup_ip(ascii_domain).await?;
 
